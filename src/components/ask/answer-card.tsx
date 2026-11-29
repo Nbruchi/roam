@@ -5,6 +5,7 @@ import {
   FileText,
   House,
   PawPrint,
+  ShieldCheck,
   Sparkles,
   Users,
   type LucideIcon,
@@ -24,13 +25,13 @@ const ICONS: Record<TopicKey, LucideIcon> = {
   price: DollarSign,
 };
 
-/** One topic's answer: the stay's own text word for word, with where it came from. Not pressable. */
+/** One answer: the stay's own text or a Roam policy, word for word, with where it came from. Not pressable. */
 export function AnswerCard({ card }: { card: Card }) {
   return (
     <View className="gap-3 rounded-xl bg-lavender-soft p-4">
       <View className="flex-row items-center gap-3">
         <View className="size-10 items-center justify-center rounded-lg bg-lavender/40">
-          <Icon icon={card.topic ? ICONS[card.topic] : CircleHelp} size={20} />
+          <Icon icon={card.kind === "policy" ? ShieldCheck : card.topic ? ICONS[card.topic] : CircleHelp} size={20} />
         </View>
         <Text variant="label" className="flex-1">
           {card.title}

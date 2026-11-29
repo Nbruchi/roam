@@ -3,6 +3,9 @@ import { AppState } from "react-native";
 
 import { fetchUrl, sanityUrl, type QueryParams } from "./fetch";
 
+/** Loads one key's data. Errors with `status` 0 or >= 500 are retried once. */
+export type Fetcher<T = unknown> = (signal: AbortSignal) => Promise<T>;
+
 /** Matches the CDN's `max-age=60`: inside this window a result is fresh and nothing is requested. */
 export const STALE_MS = 60_000;
 const MAX_KEYS = 50;
@@ -26,6 +29,8 @@ type Flight = { controller: AbortController; waiters: number; done: Promise<void
 // invisible to React Compiler; the store subscribes properly.
 const entries = new Map<string, Entry>();
 const flights = new Map<string, Flight>();
+/** The latest fetcher each mounted hook registered for its key. */
+const fetchers = new Map<string, Fetcher>();
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -74,7 +79,9 @@ async function withRetry<T>(attempt: () => Promise<T>, signal: AbortSignal): Pro
 
 async function run(key: string, flight: Flight) {
   try {
-    const data = await withRetry(() => fetchUrl(key, flight.controller.signal), flight.controller.signal);
+    const fetcher = fetchers.get(key);
+    if (!fetcher) throw new Error(`No fetcher for ${key}`);
+    const data = await withRetry(() => fetcher(flight.controller.signal), flight.controller.signal);
     patch(key, { data, error: undefined, refreshError: undefined, revalidating: false, attemptedAt: Date.now() });
   } catch (e) {
     const error = e as Error;
@@ -88,7 +95,7 @@ async function run(key: string, flight: Flight) {
 }
 
 /**
- * Joins the running request for this URL or starts one. `release` says this caller no longer
+ * Joins the running request for this key or starts one. `release` says this caller no longer
  * needs it; when nobody does, the request is aborted.
  */
 function start(key: string) {
@@ -126,6 +133,11 @@ const isStale = (key: string) => {
   return !entry || Date.now() - entry.attemptedAt >= STALE_MS;
 };
 
+/** Stores data for a key as if it had just loaded, so a hook on that key shows it without a request. */
+export function seedQuery(key: string, data: unknown) {
+  patch(key, { data, error: undefined, refreshError: undefined, attemptedAt: Date.now() });
+}
+
 export type SanityQueryOptions = {
   /** Keep showing the last result while a new query loads. Never for pages of a single record. */
   keepPrevious?: boolean;
@@ -133,17 +145,22 @@ export type SanityQueryOptions = {
   enabled?: boolean;
 };
 
+/** Reads a GROQ query from Sanity's CDN. The URL is the cache key. See `useCachedQuery`. */
+export function useSanityQuery<T>(query: string, params: QueryParams = {}, options: SanityQueryOptions = {}) {
+  const key = sanityUrl(query, params);
+  return useCachedQuery<T>(key, (signal) => fetchUrl<T>(key, signal), options);
+}
+
 /**
- * Reads a GROQ query from Sanity's CDN. Results are cached for the session: fresh for a minute,
- * then shown immediately while a newer copy loads in the background. The URL is the cache key.
+ * Any keyed read, cached for the session: fresh for a minute, then shown immediately while a newer
+ * copy loads in the background. Equal keys share one entry and one request.
  *
  * - `isPending`: nothing to show yet. `error`: the first load failed (use `retry`).
  * - `refresh()`: pull to refresh; `refreshing` is true only while that runs.
  * - `refreshError`: a refresh failed but `data` is still showing.
  */
-export function useSanityQuery<T>(query: string, params: QueryParams = {}, options: SanityQueryOptions = {}) {
+export function useCachedQuery<T>(key: string, fetcher: Fetcher<T>, options: SanityQueryOptions = {}) {
   const { keepPrevious = false, enabled = true } = options;
-  const key = sanityUrl(query, params);
   // The third argument is the server render's snapshot (app.json has web.output "server"): empty.
   const entry = useSyncExternalStore(
     subscribe,
@@ -151,6 +168,12 @@ export function useSanityQuery<T>(query: string, params: QueryParams = {}, optio
     () => undefined,
   );
   const [pulling, setPulling] = useState(false);
+
+  // Registered before the effects below run, and refreshed every render so it closes over the
+  // latest values (for example the session token getter).
+  useEffect(() => {
+    fetchers.set(key, fetcher as Fetcher);
+  });
 
   useEffect(() => {
     if (!enabled || !isStale(key)) return;

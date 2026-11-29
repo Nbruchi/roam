@@ -16,6 +16,7 @@ import { photoUrl } from "@/lib/sanity/image";
 import { useSearchResults } from "@/lib/sanity/hooks";
 import { filterChips } from "@/lib/search/chips";
 import { emptyFilters } from "@/lib/search/parse";
+import { isQuickResult } from "@/lib/search/request";
 import { SORT_LABELS, type Sort } from "@/lib/search/sort";
 import { useSearch } from "@/lib/search/search-context";
 import { colors } from "@/theme";
@@ -33,7 +34,8 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
-  const { query, searchId, revision, filters, sort, saved, submit, setFilters, setSort, toggleSaved } = useSearch();
+  const { query, searchId, revision, filters, sort, request, saved, submit, setFilters, setSort, adoptReading, toggleSaved } =
+    useSearch();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filtersKey, setFiltersKey] = useState(0);
   const inputRef = useRef<TextInputInstance>(null);
@@ -52,28 +54,37 @@ export default function SearchScreen() {
     router.setParams({ focus: undefined });
   }, [focus, router]);
 
-  const { data: results = [], isPending, isCurrent, error, refreshing, refresh, retry, refreshError } =
-    useSearchResults(filters, sort);
+  const { data, isPending, isCurrent, error, refreshing, refresh, retry, refreshError } = useSearchResults(request);
+  const results = data?.results ?? [];
 
-  // One outcome event per submitted search or refinement, once its own results land.
+  // Jev's reading of a new sentence becomes the active filters (and their chips).
+  useEffect(() => {
+    if (isCurrent && data && request && "text" in request) adoptReading(request, data.filters);
+  }, [isCurrent, data, request, adoptReading]);
+
+  // One outcome event per submitted search or refinement, once its own results land. Reads the
+  // response's filters, since a new sentence's reading is adopted in the same commit.
   const trackedOutcome = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (searchId === 0 || !isCurrent) return;
+    if (searchId === 0 || !isCurrent || !data) return;
     const key = `${searchId}:${revision}`;
     if (trackedOutcome.current === key) return;
     trackedOutcome.current = key;
-    posthog?.capture(results.length > 0 ? "search_results_returned" : "search_no_results", {
-      result_count: results.length,
+    const f = data.filters;
+    posthog?.capture(data.results.length > 0 ? "search_results_returned" : "search_no_results", {
+      result_count: data.results.length,
       query_length: query.length,
       sort,
-      type: filters.type ?? "any",
-      max_price: filters.maxPrice ?? null,
-      guests: filters.guests ?? null,
-      pet_friendly: !!filters.pets,
-      amenities_count: filters.amenities.length,
-      soft_intent_count: filters.soft.length,
+      search_source: data.source,
+      type: f.type ?? "any",
+      max_price: f.maxPrice ?? null,
+      guests: f.guests ?? null,
+      pet_friendly: f.pets === "wanted",
+      amenities_count: f.amenities.length,
+      soft_intent_count: f.soft.length,
+      avoided_count: f.avoidTypes.length + f.avoidAmenities.length + f.avoidSoft.length + (f.pets === "avoided" ? 1 : 0),
     });
-  }, [searchId, revision, isCurrent, results.length, query.length, sort, filters]);
+  }, [searchId, revision, isCurrent, data, query.length, sort]);
 
   useEffect(() => {
     if (error || refreshError) console.warn("[search] results failed to load", error ?? refreshError);
@@ -175,6 +186,9 @@ export default function SearchScreen() {
           </View>
         </MenuView>
       </View>
+      {!isPending && data && isQuickResult(data.source) && (
+        <Text variant="caption">Quick results: some details of your search may be missed.</Text>
+      )}
 
       <View className="mt-4 empty:hidden">
         <RefreshFailed error={refreshError} />

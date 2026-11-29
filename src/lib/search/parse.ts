@@ -7,16 +7,23 @@ import type { PropertyType } from "@/data/stay-types";
  */
 export type Filters = {
   type?: PropertyType;
+  avoidTypes: PropertyType[];
   /** Two-letter state code or a city name. */
   place?: string;
+  minPrice?: number;
   maxPrice?: number;
   guests?: number;
-  pets?: boolean;
+  bedrooms?: number;
+  pets?: "wanted" | "avoided";
   amenities: AmenityKey[];
+  avoidAmenities: AmenityKey[];
+  /** Ranking words: wanted vibes (or, in the local fallback, leftover words). */
   soft: string[];
+  /** Vibes the guest rejected. Shown as chips; they never filter or rank. */
+  avoidSoft: string[];
 };
 
-export const emptyFilters = (): Filters => ({ amenities: [], soft: [] });
+export const emptyFilters = (): Filters => ({ avoidTypes: [], amenities: [], avoidAmenities: [], soft: [], avoidSoft: [] });
 
 export const STATES: Record<string, string> = {
   alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO",
@@ -89,7 +96,7 @@ export function parse(text: string, knownCities: string[] = []): Filters {
   }
 
   if (take(PETS)) {
-    f.pets = true;
+    f.pets = "wanted";
     take(/\b(friendly)\b/);
   }
 
@@ -100,19 +107,10 @@ export function parse(text: string, knownCities: string[] = []): Filters {
     }
   }
 
-  // Place: longest names first so "new york" beats "york".
-  const places: [string, string][] = [
-    ...Object.entries(STATES),
-    ...Object.values(STATES).map((code) => [code.toLowerCase(), code] as [string, string]),
-    ...knownCities.map((c) => [c.toLowerCase(), c] as [string, string]),
-  ].sort((a, b) => b[0].length - a[0].length);
-  for (const [name, canonical] of places) {
-    // Two-letter codes only count after "in" so "or"/"in"/"me" stay ordinary words.
-    const re = name.length === 2 ? new RegExp(`\\bin ${name}\\b`) : new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
-    if (take(re)) {
-      f.place = canonical;
-      break;
-    }
+  const place = matchPlace(rest, knownCities);
+  if (place) {
+    f.place = place.canonical;
+    rest = rest.replace(place.matched, " ");
   }
 
   f.soft = Array.from(
@@ -126,6 +124,37 @@ export function parse(text: string, knownCities: string[] = []): Filters {
   return f;
 }
 
+/**
+ * The place in a lowercased, space-padded sentence: a state name, a state code after "in", or a
+ * known city. Longest names first so "new york" beats "york".
+ */
+export function matchPlace(text: string, knownCities: string[] = []): { canonical: string; matched: string } | undefined {
+  const lower = ` ${text.toLowerCase()} `;
+  const places: [string, string][] = [
+    ...Object.entries(STATES),
+    ...Object.values(STATES).map((code) => [code.toLowerCase(), code] as [string, string]),
+    ...knownCities.map((c) => [c.toLowerCase(), c] as [string, string]),
+  ].sort((a, b) => b[0].length - a[0].length);
+  for (const [name, canonical] of places) {
+    // Two-letter codes only count after "in" so "or"/"in"/"me" stay ordinary words.
+    const re = name.length === 2 ? new RegExp(`\\bin ${name}\\b`) : new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+    const m = lower.match(re);
+    if (m) return { canonical, matched: m[0] };
+  }
+  return undefined;
+}
+
 /** True when nothing narrows or ranks the results. */
 export const isEmpty = (f: Filters) =>
-  !f.type && !f.place && !f.maxPrice && !f.guests && !f.pets && f.amenities.length === 0 && f.soft.length === 0;
+  !f.type &&
+  !f.place &&
+  !f.minPrice &&
+  !f.maxPrice &&
+  !f.guests &&
+  !f.bedrooms &&
+  !f.pets &&
+  f.avoidTypes.length === 0 &&
+  f.amenities.length === 0 &&
+  f.avoidAmenities.length === 0 &&
+  f.soft.length === 0 &&
+  f.avoidSoft.length === 0;

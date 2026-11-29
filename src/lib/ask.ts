@@ -1,10 +1,14 @@
-// "Ask about this stay": plain TS, no React Native. Every answer card holds the stay's own data,
-// word for word. Nothing is generated and nothing is fetched: keyword matching here stands in for
-// Jev until policy Q&A exists, and the card builders are meant to outlive it.
+// "Ask about this stay": plain TS, no React Native. Every answer card holds stored text word for
+// word: the stay's own data, or Roam policy sentences that /api/ask verified (plan 11). Nothing is
+// generated. Jev picks the topics for typed questions; keyword matching here is the fallback when
+// the route fails, and chips name their topic directly.
 
 import { AMENITY_KEYS, AMENITY_LABELS, type AmenityKey } from "@/data/amenities";
 import { formatTime } from "@/lib/booking/total";
 import type { StayDetail } from "@/lib/sanity/types";
+
+/** A Roam policy and the sentences of it that answer a question (mirrors `PolicyAnswer` in ask-read). */
+type PolicyAnswer = { title: string; sentences: string[] };
 
 export type TopicKey = "checkIn" | "cancellation" | "pets" | "houseRules" | "guests" | "amenities" | "price";
 
@@ -93,8 +97,10 @@ export type AnswerRow = { label: string; value: string };
 
 export type AnswerCard = {
   key: string;
-  /** Picks the card's icon. Missing only on the no-answer card. */
+  /** Picks the card's icon. Missing on policy and no-answer cards. */
   topic?: TopicKey;
+  /** A Roam-wide policy card (shield icon). */
+  kind?: "policy";
   title: string;
   rows?: AnswerRow[];
   /** Stored text shown as written (terms, additional rules). */
@@ -109,11 +115,32 @@ const HOUSE_RULES = "House rules";
 const STAY_DETAILS = "Stay details";
 const CANCELLATION = "Cancellation policy";
 
+export const NO_ANSWER_KEY = "none";
+
+/** Only the stay's details were checked (a chip, or the route failed). */
 export const NO_ANSWER: AnswerCard = {
-  key: "none",
+  key: NO_ANSWER_KEY,
   title: "No answer in this stay's details",
   paragraphs: ["This stay's details don't cover this. Contact Roam support."],
 };
+
+/** The stay's details and Roam's policies were both checked. */
+export const NO_ANSWER_ANYWHERE: AnswerCard = {
+  key: NO_ANSWER_KEY,
+  title: "No answer in this stay's details or Roam's policies",
+  paragraphs: ["Neither this stay's details nor Roam's policies cover this. Contact Roam support."],
+};
+
+/** One card per policy, its sentences exactly as Roam's policy states them. */
+export function policyCards(policies: PolicyAnswer[]): AnswerCard[] {
+  return policies.map((p) => ({
+    key: `policy:${p.title}`,
+    kind: "policy",
+    title: p.title,
+    paragraphs: p.sentences,
+    source: `Roam policy · ${p.title}`,
+  }));
+}
 
 const allowed = (v: boolean) => (v ? "Allowed" : "Not allowed");
 
@@ -179,8 +206,12 @@ function amenitiesCard(stay: StayDetail, text: string): AnswerCard | null {
   };
 }
 
-/** One card per topic, in TOPICS order. A topic with no data, or no topic at all, gives NO_ANSWER once. */
-export function answerCards(stay: StayDetail, topics: TopicKey[], text: string): AnswerCard[] {
+/**
+ * One card per topic, in TOPICS order, then one per policy. `policies` is undefined when Roam's
+ * policies weren't checked. A no-answer card is added once when nothing answered, or when a topic
+ * had no data and no policy answered either.
+ */
+export function answerCards(stay: StayDetail, topics: TopicKey[], text: string, policies?: PolicyAnswer[]): AnswerCard[] {
   const cards: AnswerCard[] = [];
   let missing = topics.length === 0;
   for (const { key } of TOPICS) {
@@ -227,6 +258,8 @@ export function answerCards(stay: StayDetail, topics: TopicKey[], text: string):
     if (card) cards.push(card);
     else missing = true;
   }
-  if (missing) cards.push(NO_ANSWER);
+  const fromPolicies = policyCards(policies ?? []);
+  cards.push(...fromPolicies);
+  if (missing && fromPolicies.length === 0) cards.push(policies ? NO_ANSWER_ANYWHERE : NO_ANSWER);
   return cards;
 }
