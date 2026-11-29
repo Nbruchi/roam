@@ -10,6 +10,7 @@ import { AuthScreen } from "@/components/auth/auth-screen";
 import { GoogleButton } from "@/components/auth/google-button";
 import { OrDivider } from "@/components/auth/or-divider";
 import { Alert, Button, Input } from "@/components/ui";
+import { posthog } from "@/config/posthog";
 import { authErrorMessage, logAuthIssue, MISSING_FIELDS_MESSAGE, splitName } from "@/lib/auth/errors";
 import { afterFinalize, finishAuth } from "@/lib/auth/finish";
 import {
@@ -63,7 +64,8 @@ export default function SignUp() {
             setFormError(authErrorMessage(null));
           }),
         });
-        if (done.error) setFormError(authErrorMessage(done.error, "sign-up: finalize()"));
+        if (done.error) return setFormError(authErrorMessage(done.error, "sign-up: finalize()"));
+        posthog?.capture("account_created", { method: "password" });
         return;
       }
       // Clerk wants a field this form doesn't collect: no code would ever finish this sign-up.
@@ -144,7 +146,10 @@ export default function SignUp() {
       <GoogleButton
         className="mt-3"
         disabled={submitting}
-        onSuccess={() => finishAuth(router)}
+        onSuccess={() => {
+          posthog?.capture("account_created", { method: "google" });
+          finishAuth(router);
+        }}
         onError={setFormError}
       />
     </AuthScreen>
