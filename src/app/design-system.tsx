@@ -46,7 +46,11 @@ import {
   Tag,
   Text,
   Toggle,
+  PressableScale,
 } from "@/components/ui";
+import { PromptBar } from "@/components/home/prompt-bar";
+import { StayCard } from "@/components/home/stay-card";
+import type { StayCard as StaySample } from "@/lib/sanity/types";
 
 // Dev-only preview of the design system. Remove or gate behind __DEV__ before release.
 function Section({ n, title, children }: { n: string; title: string; children: ReactNode }) {
@@ -62,6 +66,20 @@ function Section({ n, title, children }: { n: string; title: string; children: R
 
 const PHOTO =
   "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?auto=format&fit=crop&w=600&q=70";
+
+/** Static sample for the preview (no photo: the card shows its placeholder background). */
+const SAMPLE_STAY: StaySample = {
+  id: "sample",
+  title: "Modern Cabin with Hot Tub",
+  type: "cabin",
+  city: "Lake Arrowhead",
+  state: "CA",
+  pricePerNight: 289,
+  rating: 4.9,
+  reviewCount: 342,
+  highlights: ["hotTub", "pets"],
+  photo: null,
+};
 
 export default function DesignSystem() {
   const [filters, setFilters] = useState<string[]>(["Cabins"]);
@@ -198,6 +216,11 @@ export default function DesignSystem() {
           saved={saved}
           onToggleSaved={() => setSaved((s) => !s)}
         />
+        <StayCard stay={SAMPLE_STAY} onPress={() => {}} />
+        <PromptBar onSubmit={() => {}} />
+        <PressableScale innerClassName="h-14 items-center justify-center rounded-full bg-primary">
+          <Text variant="button">PressableScale</Text>
+        </PressableScale>
       </Section>
 
       <Section n="08" title="Policy card">

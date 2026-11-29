@@ -14,6 +14,7 @@ export const colors = {
   danger: "#E5484D",
   info: "#3B5BDB",
   scrim: "rgba(0, 0, 0, 0.45)",
+  cardScrim: "rgba(11, 11, 26, 0.72)",
   white: "#FFFFFF",
 } as const;
 
