@@ -32,6 +32,7 @@
   --color-info-soft: #e8eeff;
   --color-highlight-soft: #fff6dd;
   --color-scrim: rgba(0, 0, 0, 0.45);
+  --color-card-scrim: rgba(11, 11, 26, 0.72);
 
   /* Radii */
   --radius-sm: 8px;

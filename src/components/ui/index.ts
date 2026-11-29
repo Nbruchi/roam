@@ -6,6 +6,7 @@ export { Icon } from "./icon";
 export { IconButton } from "./icon-button";
 export { Input } from "./input";
 export { ListingCard } from "./listing-card";
+export { PressableScale } from "./pressable-scale";
 export { PolicyCard } from "./policy-card";
 export { ProfileGroup, ProfileRow } from "./profile-row";
 export { SegmentedControl } from "./segmented-control";

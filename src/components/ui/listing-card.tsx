@@ -9,6 +9,7 @@ import { Tag } from "./tag";
 import { Text } from "./text";
 import type { LucideIcon } from "lucide-react-native";
 
+/** Search result row (search.png): photo left, heart top-right of the text column. */
 export function ListingCard({
   title,
   location,
@@ -16,6 +17,7 @@ export function ListingCard({
   reviews,
   pricePerNight,
   imageUrl,
+  placeholder,
   amenities,
   saved,
   onToggleSaved,
@@ -27,9 +29,12 @@ export function ListingCard({
   rating: number;
   reviews: number;
   pricePerNight: number;
-  imageUrl: string;
+  imageUrl?: string;
+  /** Tiny blurred preview (data URI) shown while the photo loads. */
+  placeholder?: string;
   amenities: { label: string; icon: LucideIcon }[];
   saved?: boolean;
+  /** The heart only renders when this is provided. */
   onToggleSaved?: () => void;
   onPress?: () => void;
   className?: string;
@@ -39,29 +44,38 @@ export function ListingCard({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${location}, $${pricePerNight} per night`}
       onPress={onPress}
-      className={cx(
-        "flex-row gap-4 rounded-xl bg-surface p-3 shadow-card active:opacity-90",
-        className,
-      )}
+      className={cx("flex-row gap-4 rounded-xl bg-surface active:opacity-90", className)}
     >
-      <View>
-        <View className="size-40 overflow-hidden rounded-lg">
-          <Image source={{ uri: imageUrl }} contentFit="cover" style={{ flex: 1 }} />
-        </View>
-        <IconButton
-          icon={Heart}
-          label={saved ? "Remove from saved" : "Save stay"}
-          size="sm"
-          bordered={false}
-          fill={saved ? "danger" : undefined}
-          iconColor={saved ? "danger" : "ink"}
-          onPress={onToggleSaved}
-          className="absolute right-2 top-2 bg-surface"
-        />
+      <View className="size-40 overflow-hidden rounded-lg bg-surface-alt">
+        {imageUrl && (
+          <Image
+            source={{ uri: imageUrl }}
+            placeholder={placeholder ? { uri: placeholder } : undefined}
+            contentFit="cover"
+            transition={200}
+            style={{ flex: 1 }}
+          />
+        )}
       </View>
-      <View className="flex-1 justify-between py-1">
+      <View className="flex-1 justify-between gap-2">
         <View className="gap-1">
-          <Text variant="title">{title}</Text>
+          <View className="flex-row items-start gap-2">
+            <Text variant="title" numberOfLines={2} className="flex-1">
+              {title}
+            </Text>
+            {onToggleSaved && (
+              <IconButton
+                icon={Heart}
+                label={saved ? "Remove from saved" : "Save stay"}
+                size="nav"
+                bordered={false}
+                fill={saved ? "danger" : undefined}
+                iconColor={saved ? "danger" : "ink"}
+                onPress={onToggleSaved}
+                accessibilityState={{ selected: !!saved }}
+              />
+            )}
+          </View>
           <View className="flex-row items-center gap-1">
             <Icon icon={MapPin} size={16} color="inkMuted" />
             <Text variant="caption" numberOfLines={1} className="flex-1">
