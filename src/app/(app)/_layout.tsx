@@ -12,7 +12,8 @@ export default function AppLayout() {
     <SearchProvider>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="stay/[id]" />
+        <Stack.Screen name="stay/[id]/index" />
+        <Stack.Screen name="stay/[id]/ask" />
       </Stack>
     </SearchProvider>
   );
