@@ -2,8 +2,8 @@ import type { PropertyType } from "@/data/stay-types";
 import type { Filters } from "@/lib/search/parse";
 import type { Sort } from "@/lib/search/sort";
 
-import { CITIES_QUERY, countQuery, listQuery, semanticQuery, STAY_QUERY } from "./queries";
-import type { StayCard, StayDetail } from "./types";
+import { BOOKING_SETTINGS_QUERY, CITIES_QUERY, countQuery, listQuery, semanticQuery, STAY_QUERY } from "./queries";
+import type { BookingSettings, StayCard, StayDetail } from "./types";
 import { useSanityQuery } from "./use-sanity-query";
 
 /** Home: every stay, or one type, best rated first. */
@@ -14,6 +14,11 @@ export function useStays(type?: PropertyType) {
 
 export function useStay(id: string | undefined) {
   return useSanityQuery<StayDetail | null>(STAY_QUERY, { id: id ?? "" }, { enabled: !!id });
+}
+
+/** Roam-wide fee percent for the sample total. Null until the singleton exists. */
+export function useBookingSettings() {
+  return useSanityQuery<BookingSettings | null>(BOOKING_SETTINGS_QUERY);
 }
 
 /** Live "Show N stays" count for the filter sheet. Hard constraints only. */

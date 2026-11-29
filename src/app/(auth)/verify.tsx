@@ -7,6 +7,7 @@ import { AuthFooter } from "@/components/auth/auth-footer";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { CodeInput } from "@/components/auth/code-input";
 import { Alert, Button } from "@/components/ui";
+import { posthog } from "@/config/posthog";
 import { authErrorMessage, logAuthIssue, MISSING_FIELDS_MESSAGE } from "@/lib/auth/errors";
 import { afterFinalize } from "@/lib/auth/finish";
 import { validateCode } from "@/lib/auth/validate";
@@ -82,7 +83,8 @@ export default function Verify() {
         return setError(FALLBACK);
       }
       const done = await finalize();
-      if (done.error) setError(authErrorMessage(done.error, `verify (${flow}): finalize()`));
+      if (done.error) return setError(authErrorMessage(done.error, `verify (${flow}): finalize()`));
+      posthog?.capture(flow === "sign-up" ? "account_created" : "sign_in_completed", { method: "email_code" });
     } catch (e) {
       setError(authErrorMessage(e, `verify (${flow}): unexpected`));
     } finally {

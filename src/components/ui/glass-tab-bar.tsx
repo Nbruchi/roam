@@ -41,13 +41,12 @@ export function GlassTabBar<T extends string>({
             accessibilityState={{ selected: on }}
             onPress={() => onChange(item.key)}
             className={cx(
-              "size-16 items-center justify-center gap-1 rounded-full",
+              "h-16 min-w-16 items-center justify-center gap-1 rounded-full px-4",
               on && "bg-primary",
-              !on && "mx-2",
             )}
           >
             <Icon icon={item.icon} size={24} />
-            <Text variant="caption" className="text-ink text-[12px]">
+            <Text variant="caption" className={cx("text-ink text-[12px]", on && "font-jakarta-bold")}>
               {item.label}
             </Text>
           </Pressable>

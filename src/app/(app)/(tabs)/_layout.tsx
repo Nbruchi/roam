@@ -1,38 +1,53 @@
-import { NativeTabs } from "expo-router/native-tabs";
+import { usePathname, useRouter, type Href } from "expo-router";
+import { TabList, TabSlot, TabTrigger, Tabs } from "expo-router/ui";
+import { CalendarDays, House, Search, User } from "lucide-react-native";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors, fonts } from "@/theme";
+import { GlassTabBar, type TabItem } from "@/components/ui";
+import { selectionTick } from "@/lib/haptics";
 
-/** Platform tab bar (Material 3 on Android, UITabBar on iOS). Tab switches never animate. */
+type TabKey = "home" | "search" | "trips" | "profile";
+
+const href = (key: TabKey) => `/${key}` as Href;
+
+const ITEMS: TabItem<TabKey>[] = [
+  { key: "home", label: "Home", icon: House },
+  { key: "search", label: "Search", icon: Search },
+  { key: "trips", label: "Trips", icon: CalendarDays },
+  { key: "profile", label: "Profile", icon: User },
+];
+
+/**
+ * Custom tab bar: the selected tab is a yellow pill around its icon and label, as designed.
+ * NativeTabs can't do that (its indicator only sits behind the icon). Tab switches never animate.
+ */
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const pathname = usePathname();
+  const active = (ITEMS.find((i) => pathname.startsWith(`/${i.key}`))?.key ?? "home") as TabKey;
+
   return (
-    <NativeTabs
-      backgroundColor={colors.surface}
-      indicatorColor={colors.primary}
-      iconColor={{ default: colors.ink, selected: colors.ink }}
-      tintColor={colors.ink}
-      rippleColor={colors.surfaceAlt}
-      labelVisibilityMode="labeled"
-      labelStyle={{
-        default: { fontFamily: fonts.medium, fontSize: 12, color: colors.ink },
-        selected: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ink },
-      }}
-    >
-      <NativeTabs.Trigger name="home">
-        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="search">
-        <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
-        <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="trips">
-        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
-        <NativeTabs.Trigger.Label>Trips</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf={{ default: "person", selected: "person.fill" }} md="person" />
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs>
+      <TabSlot />
+      {/* Registers the routes; the visible bar is drawn below. */}
+      <TabList style={{ display: "none" }}>
+        {ITEMS.map((i) => (
+          <TabTrigger key={i.key} name={i.key} href={href(i.key)} />
+        ))}
+      </TabList>
+      <View pointerEvents="box-none" className="absolute inset-x-3" style={{ bottom: Math.max(insets.bottom, 12) }}>
+        <GlassTabBar
+          items={ITEMS}
+          active={active}
+          onChange={(key) => {
+            if (key === active) return;
+            selectionTick();
+            router.navigate(href(key));
+          }}
+        />
+      </View>
+    </Tabs>
   );
 }

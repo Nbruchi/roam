@@ -13,6 +13,7 @@ import { PromptBar } from "@/components/home/prompt-bar";
 import { StayCard } from "@/components/home/stay-card";
 import { Wordmark } from "@/components/onboarding/brand";
 import { Chip, Icon, PressableScale, Text } from "@/components/ui";
+import { posthog } from "@/config/posthog";
 import { lightImpact, selectionTick } from "@/lib/haptics";
 import { useStays } from "@/lib/sanity/hooks";
 import { colors } from "@/theme";
@@ -55,6 +56,7 @@ export default function Home() {
 
   const search = (text: string) => {
     lightImpact();
+    posthog?.capture("search_submitted", { entry_point: "home", query_length: text.length });
     submit(text);
     router.navigate("/search");
   };
@@ -63,7 +65,7 @@ export default function Home() {
     <ScrollView
       className="flex-1 bg-surface"
       contentContainerClassName="px-5"
-      contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 140 }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.inkMuted} />}
@@ -125,7 +127,12 @@ export default function Home() {
             exiting={CARD_OUT}
             layout={REFLOW}
           >
-            <StayCard stay={stay} onPress={() => router.push({ pathname: "/stay/[id]", params: { id: stay.id } })} />
+            <StayCard
+              stay={stay}
+              onPress={() => {
+                router.push({ pathname: "/stay/[id]", params: { id: stay.id, source: "home" } });
+              }}
+            />
           </Animated.View>
         ))}
         <RefreshFailed error={refreshError} />

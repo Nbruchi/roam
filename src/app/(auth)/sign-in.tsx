@@ -10,6 +10,7 @@ import { AuthScreen } from "@/components/auth/auth-screen";
 import { GoogleButton } from "@/components/auth/google-button";
 import { OrDivider } from "@/components/auth/or-divider";
 import { Alert, Button, Input } from "@/components/ui";
+import { posthog } from "@/config/posthog";
 import { authErrorMessage, logAuthIssue } from "@/lib/auth/errors";
 import { afterFinalize, finishAuth } from "@/lib/auth/finish";
 import { firstError, validateEmail, validatePassword, type FieldErrors } from "@/lib/auth/validate";
@@ -53,7 +54,8 @@ export default function SignIn() {
             logAuthIssue("sign-in: session has a pending task", {});
             setFormError(authErrorMessage(null));
           }) });
-        if (done.error) setFormError(authErrorMessage(done.error, "sign-in: finalize()"));
+        if (done.error) return setFormError(authErrorMessage(done.error, "sign-in: finalize()"));
+        posthog?.capture("sign_in_completed", { method: "password" });
         return;
       }
 
@@ -123,7 +125,10 @@ export default function SignIn() {
       <GoogleButton
         className="mt-3"
         disabled={submitting}
-        onSuccess={() => finishAuth(router)}
+        onSuccess={() => {
+          posthog?.capture("sign_in_completed", { method: "google" });
+          finishAuth(router);
+        }}
         onError={setFormError}
       />
     </AuthScreen>

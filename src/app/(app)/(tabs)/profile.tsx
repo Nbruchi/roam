@@ -5,6 +5,7 @@ import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Alert, Button, Text } from "@/components/ui";
+import { posthog } from "@/config/posthog";
 import { authErrorMessage } from "@/lib/auth/errors";
 
 /** Simple profile until profile.png gets its own plan. Signing out sends the (app) guard back to sign in. */
@@ -20,6 +21,8 @@ export default function Profile() {
     setSigningOut(true);
     setError(undefined);
     try {
+      // Capture before Clerk clears the session; the root identity bridge then resets PostHog.
+      posthog?.capture("signed_out");
       await signOut();
     } catch (e) {
       setError(authErrorMessage(e, "profile: signOut()"));
@@ -31,7 +34,7 @@ export default function Profile() {
     <ScrollView
       className="flex-1 bg-surface"
       contentContainerClassName="gap-8 px-5"
-      contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: 140 }}
     >
       <Text variant="heading">Profile</Text>
       <View className="flex-row items-center gap-4">

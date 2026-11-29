@@ -191,6 +191,8 @@ export function useSanityQuery<T>(query: string, params: QueryParams = {}, optio
     data,
     error,
     isPending: data === undefined && !error,
+    /** True once `data` is the answer to this exact query, not a kept previous result. */
+    isCurrent: current !== undefined,
     refreshing: pulling,
     refresh,
     retry,

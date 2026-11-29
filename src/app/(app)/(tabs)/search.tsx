@@ -7,7 +7,9 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition, Reduce
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ListingSkeleton, LoadError, RefreshFailed } from "@/components/home/load-states";
+import { FiltersSheet } from "@/components/search/filters-sheet";
 import { Button, Chip, Icon, IconButton, Input, ListingCard, Text } from "@/components/ui";
+import { posthog } from "@/config/posthog";
 import { amenityTag } from "@/data/amenity-icons";
 import { lightImpact, selectionTick } from "@/lib/haptics";
 import { photoUrl } from "@/lib/sanity/image";
@@ -32,6 +34,8 @@ export default function SearchScreen() {
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const { query, searchId, revision, filters, sort, saved, submit, setFilters, setSort, toggleSaved } = useSearch();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersKey, setFiltersKey] = useState(0);
   const inputRef = useRef<TextInputInstance>(null);
 
   // Mirror the submitted query into the field when it changes elsewhere (Home).
@@ -48,10 +52,28 @@ export default function SearchScreen() {
     router.setParams({ focus: undefined });
   }, [focus, router]);
 
-  const { data: results = [], isPending, error, refreshing, refresh, retry, refreshError } = useSearchResults(
-    filters,
-    sort,
-  );
+  const { data: results = [], isPending, isCurrent, error, refreshing, refresh, retry, refreshError } =
+    useSearchResults(filters, sort);
+
+  // One outcome event per submitted search or refinement, once its own results land.
+  const trackedOutcome = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (searchId === 0 || !isCurrent) return;
+    const key = `${searchId}:${revision}`;
+    if (trackedOutcome.current === key) return;
+    trackedOutcome.current = key;
+    posthog?.capture(results.length > 0 ? "search_results_returned" : "search_no_results", {
+      result_count: results.length,
+      query_length: query.length,
+      sort,
+      type: filters.type ?? "any",
+      max_price: filters.maxPrice ?? null,
+      guests: filters.guests ?? null,
+      pet_friendly: !!filters.pets,
+      amenities_count: filters.amenities.length,
+      soft_intent_count: filters.soft.length,
+    });
+  }, [searchId, revision, isCurrent, results.length, query.length, sort, filters]);
 
   useEffect(() => {
     if (error || refreshError) console.warn("[search] results failed to load", error ?? refreshError);
@@ -62,14 +84,16 @@ export default function SearchScreen() {
     const q = text.trim();
     if (!q) return;
     lightImpact();
+    posthog?.capture("search_submitted", { entry_point: "search", query_length: q.length });
     submit(q);
   };
 
   return (
+    <>
     <ScrollView
       className="flex-1 bg-surface"
       contentContainerClassName="px-5"
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 140 }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.inkMuted} />}
@@ -92,7 +116,10 @@ export default function SearchScreen() {
               accessibilityRole="button"
               accessibilityLabel="Filters"
               hitSlop={10}
-              onPress={() => router.push("/filters")}
+              onPress={() => {
+                setFiltersKey((k) => k + 1);
+                setFiltersOpen(true);
+              }}
               className="active:opacity-60"
             >
               <Icon icon={SlidersHorizontal} size={24} />
@@ -132,6 +159,7 @@ export default function SearchScreen() {
             const next = nativeEvent.event as Sort;
             if (next === sort || !SORTS.includes(next)) return;
             selectionTick();
+            posthog?.capture("search_sort_changed", { sort: next });
             setSort(next);
           }}
         >
@@ -168,10 +196,14 @@ export default function SearchScreen() {
                 amenities={stay.highlights.slice(0, 2).map(amenityTag)}
                 saved={saved.has(stay.id)}
                 onToggleSaved={() => {
-                  if (!saved.has(stay.id)) lightImpact();
+                  const isSaved = saved.has(stay.id);
+                  if (!isSaved) lightImpact();
+                  posthog?.capture("saved_stay_updated", { action: isSaved ? "removed" : "saved", stay_id: stay.id });
                   toggleSaved(stay.id);
                 }}
-                onPress={() => router.push({ pathname: "/stay/[id]", params: { id: stay.id } })}
+                onPress={() => {
+                  router.push({ pathname: "/stay/[id]", params: { id: stay.id, source: "search" } });
+                }}
               />
             </Animated.View>
           ))
@@ -205,6 +237,9 @@ export default function SearchScreen() {
         </View>
       )}
     </ScrollView>
+    {/* Remounted on every open so its draft starts from the active filters. */}
+    <FiltersSheet key={filtersKey} isPresented={filtersOpen} onDismiss={() => setFiltersOpen(false)} />
+    </>
   );
 }
 
