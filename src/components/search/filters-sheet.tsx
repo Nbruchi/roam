@@ -1,10 +1,9 @@
-import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { View } from "react-native";
 
 import { CATEGORIES } from "@/components/home/categories";
-import { Button, Chip, Stepper, Text, Toggle } from "@/components/ui";
+import { Button, Chip, Sheet, Stepper, Text, Toggle } from "@/components/ui";
+import { posthog } from "@/config/posthog";
 import { AMENITY_KEYS, AMENITY_LABELS } from "@/data/amenities";
 import { lightImpact, selectionTick } from "@/lib/haptics";
 import { emptyFilters, type Filters } from "@/lib/search/parse";
@@ -16,10 +15,10 @@ const PRICES = [undefined, 150, 300, 500] as const;
 /**
  * Filter sheet (not designed; built from existing components). Edits a draft of the active
  * filters; only "Show N stays" applies it. Place and soft words carry over untouched.
+ * The draft starts from the active filters on mount, so the caller remounts it (a new `key`)
+ * each time it opens.
  */
-export default function FiltersSheet() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
+export function FiltersSheet({ isPresented, onDismiss }: { isPresented: boolean; onDismiss: () => void }) {
   const { filters, setFilters } = useSearch();
   const [draft, setDraft] = useState<Filters>(filters);
   const { data: count, isPending: counting } = useStayCount(draft);
@@ -31,13 +30,41 @@ export default function FiltersSheet() {
 
   const apply = () => {
     lightImpact();
+    posthog?.capture("filters_applied", {
+      type: draft.type ?? "any",
+      max_price: draft.maxPrice ?? null,
+      guests: draft.guests ?? null,
+      pet_friendly: !!draft.pets,
+      amenities_count: draft.amenities.length,
+      result_count: count ?? null,
+    });
     setFilters(draft);
-    router.back();
+    onDismiss();
   };
 
   return (
-    <View className="flex-1 bg-surface">
-      <ScrollView contentContainerClassName="gap-7 px-5 pb-6 pt-8">
+    <Sheet
+      isPresented={isPresented}
+      onDismiss={onDismiss}
+      size="full"
+      footer={
+        <View className="flex-row gap-3">
+          <Button
+            title="Clear all"
+            variant="secondary"
+            className="flex-1"
+            onPress={() => edit({ ...emptyFilters(), place: undefined, soft: [] })}
+          />
+          <Button
+            title={count === undefined ? "Counting…" : `Show ${count} ${count === 1 ? "stay" : "stays"}`}
+            className="flex-[2]"
+            disabled={counting || count === 0}
+            onPress={apply}
+          />
+        </View>
+      }
+    >
+      <View className="gap-7">
         <Text variant="heading">Filters</Text>
 
         <Section title="Type">
@@ -110,26 +137,8 @@ export default function FiltersSheet() {
             })}
           </View>
         </Section>
-      </ScrollView>
-
-      <View
-        className="flex-row gap-3 border-t border-line bg-surface px-5 pt-4"
-        style={{ paddingBottom: insets.bottom + 16 }}
-      >
-        <Button
-          title="Clear all"
-          variant="secondary"
-          className="flex-1"
-          onPress={() => edit({ ...emptyFilters(), place: undefined, soft: [] })}
-        />
-        <Button
-          title={count === undefined ? "Counting…" : `Show ${count} ${count === 1 ? "stay" : "stays"}`}
-          className="flex-[2]"
-          disabled={counting || count === 0}
-          onPress={apply}
-        />
       </View>
-    </View>
+    </Sheet>
   );
 }
 

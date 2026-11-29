@@ -28,5 +28,38 @@ export type StayDetail = StayCard & {
   petsAllowed: boolean;
   amenities: AmenityKey[];
   description: string;
+  cleaningFee: number;
   photos: SanityPhoto[];
+  /** Null when the reference is missing. */
+  host: StayHost | null;
+  houseRules: HouseRules | null;
+  cancellation: CancellationPolicy | null;
 };
+
+export type StayHost = {
+  name: string;
+  isSuperhost?: boolean;
+  joinedYear?: number;
+  bio?: string;
+  photo: SanityPhoto | null;
+};
+
+/** Times are "HH:mm" strings as stored. */
+export type HouseRules = {
+  checkInTime?: string;
+  checkOutTime?: string;
+  quietHoursStart?: string;
+  quietHoursEnd?: string;
+  smokingAllowed?: boolean;
+  partiesAllowed?: boolean;
+  additionalRules?: string[];
+};
+
+export type CancellationPolicy = {
+  headline: string;
+  summary: string;
+  fullRefundDaysBefore: number;
+  terms: string;
+};
+
+export type BookingSettings = { serviceFeePercent: number };

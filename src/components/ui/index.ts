@@ -10,6 +10,7 @@ export { PressableScale } from "./pressable-scale";
 export { PolicyCard } from "./policy-card";
 export { ProfileGroup, ProfileRow } from "./profile-row";
 export { SegmentedControl } from "./segmented-control";
+export { Sheet } from "./sheet";
 export { Tag } from "./tag";
 export { Text } from "./text";
 export { Stepper, Toggle } from "./toggle";

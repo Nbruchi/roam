@@ -1,36 +1,86 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, MapPin, Star, Users } from "lucide-react-native";
-import { useEffect } from "react";
-import { ScrollView, View } from "react-native";
+import {
+  Award,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Heart,
+  MapPin,
+  MessageCircleMore,
+  Share2,
+  Star,
+} from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  ScrollView,
+  Share,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoadError } from "@/components/home/load-states";
-import { Button, Icon, IconButton, Tag, Text } from "@/components/ui";
-import { AMENITY_LABELS } from "@/data/amenities";
+import { CancellationSheet } from "@/components/stay/cancellation-sheet";
+import { HostSheet } from "@/components/stay/host-sheet";
+import { HouseRulesSheet } from "@/components/stay/house-rules-sheet";
+import { Alert, Button, Icon, IconButton, PolicyCard, PressableScale, Text } from "@/components/ui";
 import { amenityTag } from "@/data/amenity-icons";
+import { posthog } from "@/config/posthog";
+import { SAMPLE_NIGHTS, sampleTotal } from "@/lib/booking/total";
+import { lightImpact } from "@/lib/haptics";
+import { useBookingSettings, useStay } from "@/lib/sanity/hooks";
 import { photoUrl } from "@/lib/sanity/image";
-import { useStay } from "@/lib/sanity/hooks";
+import { useSearch } from "@/lib/search/search-context";
 
-/** STUB: minimal stay detail until property-details.png gets its own plan. */
+// Estimated from the design: photo height is about 0.9 of the width (the sheet overlaps its bottom).
+const GALLERY_HEIGHT_RATIO = 0.9;
+const COMING_SOON_MS = 3000;
+
+type StaySheet = "house-rules" | "cancellation" | "host";
+
 export default function StayDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, source } = useLocalSearchParams<{ id: string; source?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { saved, toggleSaved } = useSearch();
   const { data: stay, isPending, error, retry } = useStay(id);
+  const { data: settings } = useBookingSettings();
+  const [page, setPage] = useState(0);
+  const [comingSoon, setComingSoon] = useState(false);
+  const [sheet, setSheet] = useState<StaySheet | null>(null);
+  const tracked = useRef<string>(undefined);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/home"));
+  const galleryHeight = Math.round(width * GALLERY_HEIGHT_RATIO);
 
   useEffect(() => {
     if (error) console.warn("[stay] failed to load", id, error);
   }, [error, id]);
 
+  // One event per opened stay, once the stay is known to exist. No titles or personal data.
+  useEffect(() => {
+    if (!stay || tracked.current === stay.id) return;
+    tracked.current = stay.id;
+    posthog?.capture("stay_opened", { stay_id: stay.id, source: source ?? "link" });
+  }, [stay, source]);
+
+  useEffect(() => {
+    if (!comingSoon) return;
+    const t = setTimeout(() => setComingSoon(false), COMING_SOON_MS);
+    return () => clearTimeout(t);
+  }, [comingSoon]);
+
   if (isPending) {
     return (
       <View className="flex-1 bg-surface" accessibilityLabel="Loading stay">
-        <View className="aspect-[4/3] w-full bg-surface-alt" />
-        <View className="gap-3 px-5 pt-6">
+        <View style={{ height: galleryHeight }} className="w-full bg-surface-alt" />
+        <View className="-mt-8 flex-1 gap-3 rounded-t-sheet bg-surface px-5 pt-6">
           <View className="h-7 w-4/5 rounded-full bg-surface-alt" />
           <View className="h-5 w-2/5 rounded-full bg-surface-alt" />
+          <View className="mt-4 h-24 w-full rounded-xl bg-surface-alt" />
         </View>
       </View>
     );
@@ -57,67 +107,213 @@ export default function StayDetail() {
     );
   }
 
+  const photos = stay.photos?.length ? stay.photos : stay.photo ? [stay.photo] : [];
+  const isSaved = saved.has(stay.id);
+  const total = settings
+    ? sampleTotal(stay.pricePerNight, stay.cleaningFee, settings.serviceFeePercent)
+    : undefined;
+  const barHeight = 96 + insets.bottom;
+  const host = stay.host;
+  const closeSheet = () => setSheet(null);
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
+    setPage(Math.round(e.nativeEvent.contentOffset.x / width));
+
+  const onShare = () => {
+    Share.share({ message: `${stay.title} in ${stay.city}, ${stay.state}. roam://stay/${stay.id}` }).catch((e) =>
+      console.warn("[stay] share failed", e),
+    );
+  };
+
+  const onSave = () => {
+    if (!isSaved) lightImpact();
+    posthog?.capture("saved_stay_updated", { action: isSaved ? "removed" : "saved", stay_id: stay.id });
+    toggleSaved(stay.id);
+  };
+
   return (
-    <ScrollView className="flex-1 bg-surface" contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
-      <View className="aspect-[4/3] w-full bg-surface-alt">
-        {stay.photo && (
-          <Image
-            source={{ uri: photoUrl(stay.photo, 1200, 900) }}
-            placeholder={stay.photo.asset.metadata?.lqip ? { uri: stay.photo.asset.metadata.lqip } : undefined}
-            accessibilityLabel={stay.photo.alt}
-            contentFit="cover"
-            transition={200}
-            style={{ flex: 1 }}
+    <View className="flex-1 bg-surface">
+      <ScrollView contentContainerStyle={{ paddingBottom: barHeight + 16 }} showsVerticalScrollIndicator={false}>
+        <View style={{ height: galleryHeight }} className="w-full bg-surface-alt">
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={onScroll}
+            accessibilityLabel="Photos"
+          >
+            {photos.map((photo, i) => (
+              <Image
+                key={photo.asset.url}
+                source={{ uri: photoUrl(photo, 1200, 1200) }}
+                placeholder={photo.asset.metadata?.lqip ? { uri: photo.asset.metadata.lqip } : undefined}
+                accessibilityLabel={photo.alt ?? `${stay.title}, photo ${i + 1}`}
+                contentFit="cover"
+                transition={200}
+                style={{ width, height: galleryHeight }}
+              />
+            ))}
+          </ScrollView>
+          <IconButton
+            icon={ChevronLeft}
+            label="Back"
+            size="nav"
+            variant="outline"
+            onPress={back}
+            className="absolute left-5"
+            style={{ top: insets.top + 8 }}
           />
-        )}
-        <IconButton
-          icon={ChevronLeft}
-          label="Back"
-          size="nav"
-          variant="outline"
-          onPress={back}
-          className="absolute left-5"
-          style={{ top: insets.top + 8 }}
-        />
-      </View>
-      <View className="gap-5 px-5 pt-6">
-        <View className="gap-2">
-          <Text variant="heading">{stay.title}</Text>
-          <View className="flex-row items-center gap-1.5">
-            <Icon icon={MapPin} size={18} color="inkMuted" />
-            <Text variant="caption">
+          <View className="absolute right-5 flex-row gap-3" style={{ top: insets.top + 8 }}>
+            <IconButton icon={Share2} label="Share this stay" size="nav" variant="outline" onPress={onShare} />
+            <IconButton
+              icon={Heart}
+              label={isSaved ? "Remove from saved" : "Save this stay"}
+              size="nav"
+              variant="outline"
+              iconColor={isSaved ? "danger" : "ink"}
+              fill={isSaved ? "danger" : undefined}
+              onPress={onSave}
+            />
+          </View>
+          {photos.length > 1 && (
+            <View
+              accessibilityLabel={`Photo ${page + 1} of ${photos.length}`}
+              className="absolute bottom-12 right-5 rounded-full bg-scrim px-4 py-2"
+            >
+              <Text variant="caption" className="text-surface">
+                {page + 1} / {photos.length}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        <View className="-mt-8 gap-5 rounded-t-sheet bg-surface px-5 pt-6">
+          <View className="flex-row items-start gap-4">
+            <Text variant="heading" className="flex-1">
+              {stay.title}
+            </Text>
+            <View
+              accessibilityLabel={`Rated ${stay.rating.toFixed(1)} from ${stay.reviewCount} reviews`}
+              className="items-center rounded-lg bg-surface-alt px-4 py-2"
+            >
+              <View className="flex-row items-center gap-1.5">
+                <Icon icon={Star} size={20} color="primary" fill="primary" />
+                <Text variant="title">{stay.rating.toFixed(1)}</Text>
+              </View>
+              <Text variant="caption">({stay.reviewCount})</Text>
+            </View>
+          </View>
+
+          <View className="-mt-2 flex-row items-center gap-2">
+            <Icon icon={MapPin} size={20} color="ink" fill="ink" />
+            <Text variant="body" className="text-ink">
               {stay.city}, {stay.state}
             </Text>
           </View>
-          <View className="flex-row items-center gap-1.5">
-            <Icon icon={Star} size={18} color="primary" fill="primary" />
-            <Text variant="label">{stay.rating.toFixed(1)}</Text>
-            <Text variant="caption">({stay.reviewCount} reviews)</Text>
-            <Text variant="caption"> · </Text>
-            <Icon icon={Users} size={18} color="inkMuted" />
-            <Text variant="caption">Up to {stay.maxGuests} guests</Text>
+
+          {stay.highlights.length > 0 && (
+            <View className="flex-row justify-between border-b border-line pb-5">
+              {stay.highlights.map((h) => {
+                const t = amenityTag(h);
+                return (
+                  <View key={h} className="flex-1 items-center gap-2">
+                    <Icon icon={t.icon} size={28} />
+                    <Text variant="caption" className="text-center text-ink">
+                      {t.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          <View className="gap-3">
+            <PolicyCard
+              icon={MessageCircleMore}
+              title="Ask about policies"
+              description="Cancellation, house rules, pets, check-in and more."
+              onPress={() => setSheet("house-rules")}
+            />
+            {stay.cancellation && (
+              <PolicyCard
+                icon={FileText}
+                title={stay.cancellation.headline}
+                description={stay.cancellation.summary}
+                onPress={() => setSheet("cancellation")}
+              />
+            )}
           </View>
+
+          {host && (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={`Hosted by ${host.name}. View host details`}
+              onPress={() => setSheet("host")}
+              className="border-t border-line pt-4"
+              innerClassName="flex-row items-center gap-4"
+            >
+              <View className="size-14 overflow-hidden rounded-full bg-surface-alt">
+                {host.photo && (
+                  <Image
+                    source={{ uri: photoUrl(host.photo, 160, 160) }}
+                    placeholder={host.photo.asset.metadata?.lqip ? { uri: host.photo.asset.metadata.lqip } : undefined}
+                    accessibilityLabel={host.photo.alt ?? host.name}
+                    contentFit="cover"
+                    style={{ flex: 1 }}
+                  />
+                )}
+              </View>
+              <View className="flex-1 gap-1">
+                <Text variant="label">Hosted by {host.name}</Text>
+                {host.isSuperhost ? (
+                  <View className="flex-row items-center gap-1.5">
+                    <Icon icon={Award} size={18} color="inkMuted" />
+                    <Text variant="caption">Superhost</Text>
+                  </View>
+                ) : host.joinedYear ? (
+                  <Text variant="caption">Hosting since {host.joinedYear}</Text>
+                ) : null}
+              </View>
+              <Icon icon={ChevronRight} size={20} />
+            </PressableScale>
+          )}
         </View>
-        <Text variant="title">
-          ${stay.pricePerNight} <Text variant="caption">/ night</Text>
-        </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {stay.highlights.map((h) => {
-            const t = amenityTag(h);
-            return <Tag key={h} title={t.label} icon={t.icon} variant="highlight" />;
-          })}
+      </ScrollView>
+
+      {comingSoon && (
+        // The bar's own height plus a gap, so the message never covers the button.
+        <View className="absolute inset-x-5" style={{ bottom: barHeight + 12 }}>
+          <Alert message="Booking is coming soon." onDismiss={() => setComingSoon(false)} />
         </View>
-        <Text>{stay.description}</Text>
-        <View className="gap-3">
-          <Text variant="label">What this place offers</Text>
-          <View className="flex-row flex-wrap gap-2">
-            {stay.amenities.map((a) => (
-              <Tag key={a} title={AMENITY_LABELS[a]} icon={amenityTag(a).icon} />
-            ))}
-            {stay.petsAllowed && <Tag title={AMENITY_LABELS.pets} icon={amenityTag("pets").icon} />}
-          </View>
+      )}
+
+      <View
+        className="absolute inset-x-0 bottom-0 flex-row items-center gap-4 rounded-t-sheet border-t border-line bg-surface px-5 pt-5"
+        style={{ paddingBottom: insets.bottom + 16 }}
+      >
+        <View className="gap-0.5">
+          <Text variant="title">
+            ${stay.pricePerNight} <Text variant="body" className="font-jakarta-medium text-ink">/ night</Text>
+          </Text>
+          {total !== undefined && (
+            <Text variant="caption">
+              ${total} total · {SAMPLE_NIGHTS} nights
+            </Text>
+          )}
         </View>
+        <Button
+          title="Book this stay"
+          className="flex-1"
+          onPress={() => {
+            lightImpact();
+            setComingSoon(true);
+          }}
+        />
       </View>
-    </ScrollView>
+
+      <HouseRulesSheet stay={stay} isPresented={sheet === "house-rules"} onDismiss={closeSheet} />
+      <CancellationSheet stay={stay} isPresented={sheet === "cancellation"} onDismiss={closeSheet} />
+      {host && <HostSheet host={host} isPresented={sheet === "host"} onDismiss={closeSheet} />}
+    </View>
   );
 }

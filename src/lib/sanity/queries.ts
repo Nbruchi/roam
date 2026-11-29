@@ -83,7 +83,13 @@ export const STAY_QUERY = `*[_type == "property" && slug.current == $id && !(_id
   petsAllowed,
   amenities,
   description,
-  "photos": photos[]${PHOTO}
+  cleaningFee,
+  "photos": photos[]${PHOTO},
+  "host": host->{name, isSuperhost, joinedYear, bio, "photo": photo${PHOTO}},
+  houseRules{checkInTime, checkOutTime, quietHoursStart, quietHoursEnd, smokingAllowed, partiesAllowed, additionalRules},
+  "cancellation": cancellationPolicy->{headline, summary, fullRefundDaysBefore, terms}
 }`;
+
+export const BOOKING_SETTINGS_QUERY = `*[_id == "bookingSettings"][0]{serviceFeePercent}`;
 
 export const CITIES_QUERY = `array::unique(*[_type == "property" && !(_id in path("drafts.**"))].location.city)`;

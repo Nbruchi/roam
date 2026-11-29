@@ -13,15 +13,6 @@ export default function AppLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="stay/[id]" />
-        <Stack.Screen
-          name="filters"
-          options={{
-            presentation: "formSheet",
-            sheetAllowedDetents: [0.85],
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 40,
-          }}
-        />
       </Stack>
     </SearchProvider>
   );
