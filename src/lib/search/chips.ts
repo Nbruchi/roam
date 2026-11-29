@@ -8,6 +8,10 @@ export const TYPE_LABELS: Record<PropertyType, string> = {
   beach: "Beach",
   city: "City",
   villa: "Villas",
+  apartment: "Apartments",
+  unique: "Unique stays",
+  farm: "Farms",
+  lodge: "Lodges",
 };
 
 const STATE_NAMES = Object.fromEntries(

@@ -5,6 +5,7 @@
  *
  *   cd studio && npx sanity exec scripts/write-copy.ts --with-user-token
  *   cd studio && npx sanity exec scripts/write-copy.ts --with-user-token -- --slug=<slug> --dry-run
+ *   cd studio && npx sanity exec scripts/write-copy.ts --with-user-token -- --slugs=<a>,<b>,<c>
  *
  * How it stays grounded:
  *   1. Write: Prompt (no source document) sees only a JSON payload of typed fields, facts, and vibe.
@@ -26,6 +27,8 @@ const agent = client.withConfig({apiVersion: 'vX'})
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
 const onlySlug = args.find((a) => a.startsWith('--slug='))?.slice('--slug='.length)
+// --slugs=a,b,c writes only those stays (a batch); the report is copy-report-batch.json.
+const onlySlugs = args.find((a) => a.startsWith('--slugs='))?.slice('--slugs='.length).split(',').filter(Boolean)
 
 const LIMITS = {description: [80, 700], surroundings: [0, 500]} as const
 
@@ -228,14 +231,14 @@ async function main() {
   console.log(`Writing copy in ${projectId}/${dataset}${dryRun ? ' (dry run: no drafts)' : ''}\n`)
 
   const stays = await client.fetch<Stay[]>(
-    `*[_type == "property" && !(_id in path("drafts.**")) && (!defined($slug) || slug.current == $slug)]
+    `*[_type == "property" && !(_id in path("drafts.**")) && (!defined($slug) || slug.current == $slug) && (!defined($slugs) || slug.current in $slugs)]
       | order(slug.current asc){
         _id, "slug": slug.current, title, "type": propertyType,
         "place": location.city + ", " + location.state,
         maxGuests, bedrooms, beds, bathrooms, petsAllowed, amenities, facts, vibe,
         description, surroundings
       }`,
-    {slug: onlySlug ?? null},
+    {slug: onlySlug ?? null, slugs: onlySlugs ?? null},
   )
   if (!stays.length) throw new Error(onlySlug ? `No published stay with slug "${onlySlug}"` : 'No stays found')
 
@@ -271,7 +274,7 @@ async function main() {
   }
 
   // Run from studio/, so this lands in studio/scripts/out (gitignored).
-  const out = join(process.cwd(), 'scripts', 'out', onlySlug ? `copy-report-${onlySlug}.json` : 'copy-report.json')
+  const out = join(process.cwd(), 'scripts', 'out', onlySlug ? `copy-report-${onlySlug}.json` : onlySlugs ? 'copy-report-batch.json' : 'copy-report.json')
   mkdirSync(dirname(out), {recursive: true})
   writeFileSync(out, JSON.stringify(report, null, 2))
 

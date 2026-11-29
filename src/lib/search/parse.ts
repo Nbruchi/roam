@@ -41,8 +41,12 @@ export const STATES: Record<string, string> = {
 // Most specific first: in "beach villa" the type is villa and "beach" stays a soft word.
 const TYPE_WORDS: [RegExp, PropertyType][] = [
   [/\b(villas?)\b/, "villa"],
-  [/\b(cabins?|a-?frames?|lodges?)\b/, "cabin"],
-  [/\b(city|apartments?|lofts?|downtown|flats?|urban)\b/, "city"],
+  [/\b(apartments?|flats?|condos?|studios?)\b/, "apartment"],
+  [/\b(tree ?houses?|yurts?|tiny (homes?|houses?)|domes?|glamping|house ?boats?)\b/, "unique"],
+  [/\b(farms?|farm ?houses?|ranch(es)?|barns?)\b/, "farm"],
+  [/\b(lodges?|chalets?)\b/, "lodge"],
+  [/\b(cabins?|a-?frames?)\b/, "cabin"],
+  [/\b(city|lofts?|downtown|urban)\b/, "city"],
   [/\b(beach(es|front)?|coast(al)?|seaside|oceanfront)\b/, "beach"],
 ];
 

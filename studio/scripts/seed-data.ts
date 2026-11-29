@@ -1,125 +1,155 @@
 // Seed content for `scripts/seed.ts`. Plain data: every document is matched by its slug on rerun.
 // Photos are Unsplash images, checked by eye on a contact sheet. Interior shots repeat across stays.
 
+import {MORE_PHOTOS} from './seed-photos-more'
+
 const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}?w=1600&q=80`
 
-/** Named photos: [Unsplash id, alt text]. */
-const PHOTOS = {
+/**
+ * What a photo shows. A stay may only use photos whose scene it allows (see `allowedScenes`), so a
+ * woods cabin can't get a skyline or a desert villa a forest view. Interiors are `neutral` unless a
+ * window shows a place; those carry that place's scene.
+ */
+export type Scene =
+  | 'forest' | 'mountain' | 'lake' | 'countryside' | 'desert' | 'coast' | 'tropical' | 'warm'
+  | 'suburb' | 'city' | 'neutral'
+
+/** Named photos: [Unsplash id, alt text, scene]. */
+const BASE_PHOTOS = {
   // Covers
-  modernCabin: ['1568605114967-8130f3a36994', 'Glass-fronted wooden cabin lit up at dusk among tall pines'],
-  malibuVilla: ['1600596542815-ffad4c1539a9', 'White modern villa with a long blue pool'],
-  aFrame: ['1587061949409-02df41d5e562', 'Wooden cabin under tall redwood trees'],
-  healdsburgHome: ['1600585154340-be6161a56a0c', 'Architect-designed home with large windows and a lawn at dusk'],
-  tahoeCabin: ['1470770841072-f978cf4d019e', 'Cabin on stilts over a still mountain lake'],
-  pineCabin: ['1449158743715-0a90ebb6d2d8', 'Small log cabin in a pine forest clearing'],
-  lagunaHouse: ['1564013799919-ab600027ffc6', 'Two-story white house with porches and a pool'],
-  carmelRetreat: ['1571896349842-33c89424de2d', 'Low glass house beside a tiled pool at dusk'],
-  palmSpringsVilla: ['1613490493576-7fde63acd811', 'Midcentury modern villa with a striped pool'],
-  silverLakeLoft: ['1502672260266-1c1ef2d93688', 'Bright living room full of plants with a desk by the window'],
-  hayesLoft: ['1501183638710-841dd1904471', 'Skylit living room with a fireplace and grey sofa'],
-  breckLodge: ['1510798831971-661eb04b3739', 'Timber lodge glowing beside a snowy pond'],
-  hoodCabin: ['1542718610-a1d656d1884c', 'Dark cabin on a ridge at sunset'],
-  keysBungalow: ['1499793983690-e29da59ef1c2', 'Thatched bungalow on a dock over turquoise water'],
-  brooklynApt: ['1522708323590-d24dbb6b0267', 'Sunny apartment living room with a dining table'],
-  austinFlat: ['1505691938895-1758d7feb511', 'Calm bright living room with white sofa'],
-  scottsdaleVilla: ['1580587771525-78b9dba3b914', 'Modern villa with an infinity pool'],
-  montecitoVilla: ['1512917774080-9991f1c4c750', 'White villa with a pool behind palms'],
-  chelanBoathouse: ['1482192505345-5655af888cc4', 'Wooden boathouse cabin on a lake below mountains'],
-  smokiesLogHome: ['1558036117-15d82a90b9b1', 'Log home on a grassy hill at sunset'],
-  ashevilleCottage: ['1480074568708-e7b720bb3f09', 'White cottage with a red door and picket fence in autumn'],
-  kiheiLodge: ['1566073771259-6a8506099945', 'Wooden beach lodge with a curved pool and loungers'],
-  sanibelCottage: ['1583608205776-bfd35f0d9f83', 'Grey beach cottage with a porch under palm trees'],
-  cannonCottage: ['1510627489930-0c1b0bfb6785', 'Blue shingled cottage behind a white picket fence'],
-  ojaiVilla: ['1416331108676-a22ccb276e35', 'Spanish-style villa around a lit pool at night'],
-  lakeAustinVilla: ['1602343168117-bb8ffe3e2e9f', 'Two-story modern villa facing a large pool'],
-  ranchoMirageHouse: ['1582268611958-ebfd161ef9cf', 'Glass pool house with an open living room'],
-  seattleStudio: ['1524758631624-e2822e304c36', 'Light studio with grey chairs and a black floor lamp'],
-  chicagoLoft: ['1536376072261-38c75010e6c9', 'Brick loft with a big bookshelf and a green sofa'],
-  midtownHighRise: ['1564078516393-cf04bd966897', 'High-rise living room with tall windows at dusk'],
+  modernCabin: ['1568605114967-8130f3a36994', 'Glass-fronted wooden cabin lit up at dusk among tall pines', 'forest'],
+  malibuVilla: ['1600596542815-ffad4c1539a9', 'White modern villa with a long blue pool', 'warm'],
+  aFrame: ['1587061949409-02df41d5e562', 'Wooden cabin under tall redwood trees', 'forest'],
+  healdsburgHome: ['1600585154340-be6161a56a0c', 'Architect-designed home with large windows and a lawn at dusk', 'countryside'],
+  tahoeCabin: ['1470770841072-f978cf4d019e', 'Cabin on stilts over a still mountain lake', 'lake'],
+  pineCabin: ['1449158743715-0a90ebb6d2d8', 'Small log cabin in a pine forest clearing', 'forest'],
+  lagunaHouse: ['1564013799919-ab600027ffc6', 'Two-story white house with porches and a pool', 'coast'],
+  carmelRetreat: ['1571896349842-33c89424de2d', 'Low glass house beside a tiled pool at dusk', 'coast'],
+  palmSpringsVilla: ['1613490493576-7fde63acd811', 'Midcentury modern villa with a striped pool', 'desert'],
+  silverLakeLoft: ['1502672260266-1c1ef2d93688', 'Bright living room full of plants with a desk by the window', 'neutral'],
+  hayesLoft: ['1501183638710-841dd1904471', 'Skylit living room with a fireplace and grey sofa', 'neutral'],
+  breckLodge: ['1510798831971-661eb04b3739', 'Timber lodge glowing beside a snowy pond', 'mountain'],
+  hoodCabin: ['1542718610-a1d656d1884c', 'Dark cabin on a ridge at sunset', 'mountain'],
+  keysBungalow: ['1499793983690-e29da59ef1c2', 'Thatched bungalow on a dock over turquoise water', 'tropical'],
+  brooklynApt: ['1522708323590-d24dbb6b0267', 'Sunny apartment living room with a dining table', 'neutral'],
+  austinFlat: ['1505691938895-1758d7feb511', 'Calm bright living room with white sofa', 'neutral'],
+  scottsdaleVilla: ['1580587771525-78b9dba3b914', 'Modern villa with an infinity pool', 'desert'],
+  montecitoVilla: ['1512917774080-9991f1c4c750', 'White villa with a pool behind palms', 'warm'],
+  chelanBoathouse: ['1482192505345-5655af888cc4', 'Wooden boathouse cabin on a lake below mountains', 'lake'],
+  smokiesLogHome: ['1558036117-15d82a90b9b1', 'Log home on a grassy hill at sunset', 'countryside'],
+  ashevilleCottage: ['1480074568708-e7b720bb3f09', 'White cottage with a red door and picket fence in autumn', 'countryside'],
+  kiheiLodge: ['1566073771259-6a8506099945', 'Wooden beach lodge with a curved pool and loungers', 'tropical'],
+  sanibelCottage: ['1583608205776-bfd35f0d9f83', 'Grey beach cottage with a porch under palm trees', 'coast'],
+  cannonCottage: ['1510627489930-0c1b0bfb6785', 'Blue shingled cottage behind a white picket fence', 'suburb'],
+  ojaiVilla: ['1416331108676-a22ccb276e35', 'Spanish-style villa around a lit pool at night', 'warm'],
+  lakeAustinVilla: ['1602343168117-bb8ffe3e2e9f', 'Two-story modern villa facing a large pool', 'warm'],
+  ranchoMirageHouse: ['1582268611958-ebfd161ef9cf', 'Glass pool house with an open living room', 'desert'],
+  seattleStudio: ['1524758631624-e2822e304c36', 'Light studio with grey chairs and a black floor lamp', 'neutral'],
+  chicagoLoft: ['1536376072261-38c75010e6c9', 'Brick loft with a big bookshelf and a green sofa', 'neutral'],
+  midtownHighRise: ['1564078516393-cf04bd966897', 'High-rise living room with tall windows at dusk', 'city'],
 
   // Settings
-  mountainLake: ['1476514525535-07fb3b4ae5f1', 'Wooden boat on a clear mountain lake'],
-  mountainDeck: ['1596394516093-501ba68a0ba6', 'Outdoor bed on a deck above a mountain lake'],
-  alpineCabin: ['1587381420270-3e1a5b9e6904', 'Log cabin below snowy peaks'],
-  cliffCabin: ['1506974210756-8e1b8985d348', 'Log cabin beneath rocky cliffs and pines'],
-  redRocks: ['1500530855697-b586d89ba3ee', 'Road winding through red rock desert'],
-  porch: ['1560184897-ae75f418493e', 'Blue porch with wicker chairs and a swing'],
-  beachSunrise: ['1507525428034-b723cf961d3e', 'Gentle waves on a sandy beach at sunrise'],
-  palmBeach: ['1519046904884-53103b34b206', 'White sand beach with a palm tree and umbrella'],
-  coveCoast: ['1510414842594-a61c69b5ae57', 'Turquoise cove below a rocky coastline'],
-  beachSunset: ['1473116763249-2faaef81ccda', 'Sun setting over a calm beach'],
-  clearWater: ['1502784444187-359ac186c5bb', 'Two paddleboards on clear turquoise water'],
-  tropicalPool: ['1610641818989-c2051b5e2cfd', 'Infinity pool framed by palm trees'],
-  resortPool: ['1520250497591-112f2f40a3f4', 'Pool among palms with mountains behind'],
-  cabanaPool: ['1571003123894-1f0594d2b5d9', 'Poolside cabanas at sunset'],
-  gardenPool: ['1576013551627-0cc20b96c2a7', 'Pool in a walled garden with cypress trees'],
-  poolDeck: ['1575517111478-7f6afd0973db', 'Wooden pool deck with loungers and an open living room'],
-  palmVillaDusk: ['1551882547-ff40c63fe5fa', 'White villa and palms reflected in a pool at dusk'],
-  chicagoSkyline: ['1477959858617-67f85cf4f1df', 'Chicago skyline along the lake'],
-  nySkyline: ['1534430480872-3498386e7856', 'Manhattan skyline at sunset'],
-  nyStreet: ['1449824913935-59a10b8d2000', 'Midtown Manhattan avenue lined with towers'],
-  brooklynSkyline: ['1514565131-fce0801e5785', 'Lower Manhattan skyline across the water at dusk'],
-  cityTownhouse: ['1494526585095-c41746248156', 'Modern townhouse entrance lit at dusk'],
-  apartmentBlock: ['1515263487990-61b07816b324', 'Modern apartment building with black window frames'],
+  mountainLake: ['1476514525535-07fb3b4ae5f1', 'Wooden boat on a clear mountain lake', 'lake'],
+  mountainDeck: ['1596394516093-501ba68a0ba6', 'Outdoor bed on a deck above a mountain lake', 'mountain'],
+  alpineCabin: ['1587381420270-3e1a5b9e6904', 'Log cabin below snowy peaks', 'mountain'],
+  cliffCabin: ['1506974210756-8e1b8985d348', 'Log cabin beneath rocky cliffs and pines', 'mountain'],
+  redRocks: ['1500530855697-b586d89ba3ee', 'Road winding through red rock desert', 'desert'],
+  porch: ['1560184897-ae75f418493e', 'Blue porch with wicker chairs and a swing', 'suburb'],
+  beachSunrise: ['1507525428034-b723cf961d3e', 'Gentle waves on a sandy beach at sunrise', 'coast'],
+  palmBeach: ['1519046904884-53103b34b206', 'White sand beach with a palm tree and umbrella', 'tropical'],
+  coveCoast: ['1510414842594-a61c69b5ae57', 'Turquoise cove below a rocky coastline', 'coast'],
+  beachSunset: ['1473116763249-2faaef81ccda', 'Sun setting over a calm beach', 'coast'],
+  clearWater: ['1502784444187-359ac186c5bb', 'Two paddleboards on clear turquoise water', 'tropical'],
+  tropicalPool: ['1610641818989-c2051b5e2cfd', 'Infinity pool framed by palm trees', 'tropical'],
+  resortPool: ['1520250497591-112f2f40a3f4', 'Pool among palms with mountains behind', 'tropical'],
+  cabanaPool: ['1571003123894-1f0594d2b5d9', 'Poolside cabanas at sunset', 'tropical'],
+  gardenPool: ['1576013551627-0cc20b96c2a7', 'Pool in a walled garden with cypress trees', 'warm'],
+  poolDeck: ['1575517111478-7f6afd0973db', 'Wooden pool deck with loungers and an open living room', 'coast'],
+  palmVillaDusk: ['1551882547-ff40c63fe5fa', 'White villa and palms reflected in a pool at dusk', 'warm'],
+  chicagoSkyline: ['1477959858617-67f85cf4f1df', 'Chicago skyline along the lake', 'city'],
+  nySkyline: ['1534430480872-3498386e7856', 'Manhattan skyline at sunset', 'city'],
+  nyStreet: ['1449824913935-59a10b8d2000', 'Midtown Manhattan avenue lined with towers', 'city'],
+  brooklynSkyline: ['1514565131-fce0801e5785', 'Lower Manhattan skyline across the water at dusk', 'city'],
+  cityTownhouse: ['1494526585095-c41746248156', 'Modern townhouse entrance lit at dusk', 'city'],
+  apartmentBlock: ['1515263487990-61b07816b324', 'Modern apartment building with black window frames', 'city'],
 
   // Living rooms
-  livingWoodWall: ['1600607687939-ce8a6c25118c', 'Open living room with a wood-panel wall and white sofa'],
-  livingStairs: ['1600566753086-00f18fb6b3ea', 'Living room with a wooden staircase and grey sofa'],
-  livingLeather: ['1600210492486-724fe5c67fb0', 'Living room with leather sofa and gallery wall'],
-  livingBeams: ['1600210491892-03d54c0aaf87', 'Living room with wooden beams and arched windows'],
-  livingSunroom: ['1560448204-e02f11c3d0e2', 'Sunroom living area with fireplace and city views'],
-  livingYellowChair: ['1586023492125-27b2c045efd7', 'Yellow armchair beside a floor lamp'],
-  livingDining: ['1560185007-cde436f6a4d0', 'Dining table in a bay window with pendant lights'],
-  livingBlueSofa: ['1493809842364-78817add7ffb', 'Bright room with a blue sofa and plants'],
-  livingMinimal: ['1513694203232-719a280e022f', 'Minimal room with a black sofa and white dresser'],
-  livingGreenSofa: ['1555041469-a586c61ea9bc', 'Green velvet sofa against a white wall'],
-  livingTealOpen: ['1554995207-c18c203602cb', 'Open-plan living room with a tan leather sofa'],
-  livingCoffered: ['1598928506311-c55ded91a20c', 'Formal living room with a coffered ceiling'],
-  livingIndoorOutdoor: ['1604014237800-1c9102c219da', 'Living room opening onto a deck'],
-  livingEarthTones: ['1618221195710-dd6b41faaea6', 'Living room in earth tones with a long sofa'],
-  livingRoundTable: ['1622866306950-81d17097d458', 'Cozy living room with a round coffee table'],
-  livingNeutral: ['1632829882891-5047ccc421bc', 'Neutral living room with a cream sofa'],
-  livingOceanDining: ['1537726235470-8504e3beef77', 'Dining room with floor-to-ceiling ocean views'],
-  livingBoho: ['1499916078039-922301b0eb9b', 'Boho living room with plants and a woven throw'],
-  livingGlass: ['1503174971373-b1f69850bded', 'Large living room with glass walls to a garden'],
-  livingGallery: ['1600210491369-e753d80a41f3', 'White living room with framed art'],
-  livingGrey: ['1600121848594-d8644e57abab', 'Grey living room with a pendant lamp'],
-  livingGreenOffice: ['1600494603989-9650cf6ddd3d', 'Green-walled room with a desk and armchair'],
+  livingWoodWall: ['1600607687939-ce8a6c25118c', 'Open living room with a wood-panel wall and white sofa', 'neutral'],
+  livingStairs: ['1600566753086-00f18fb6b3ea', 'Living room with a wooden staircase and grey sofa', 'neutral'],
+  livingLeather: ['1600210492486-724fe5c67fb0', 'Living room with leather sofa and gallery wall', 'neutral'],
+  livingBeams: ['1600210491892-03d54c0aaf87', 'Living room with wooden beams and arched windows', 'neutral'],
+  livingSunroom: ['1560448204-e02f11c3d0e2', 'Sunroom living area with fireplace and city views', 'suburb'],
+  livingYellowChair: ['1586023492125-27b2c045efd7', 'Yellow armchair beside a floor lamp', 'neutral'],
+  livingDining: ['1560185007-cde436f6a4d0', 'Dining table in a bay window with pendant lights', 'suburb'],
+  livingBlueSofa: ['1493809842364-78817add7ffb', 'Bright room with a blue sofa and plants', 'neutral'],
+  livingMinimal: ['1513694203232-719a280e022f', 'Minimal room with a black sofa and white dresser', 'neutral'],
+  livingGreenSofa: ['1555041469-a586c61ea9bc', 'Green velvet sofa against a white wall', 'neutral'],
+  livingTealOpen: ['1554995207-c18c203602cb', 'Open-plan living room with a tan leather sofa', 'neutral'],
+  livingCoffered: ['1598928506311-c55ded91a20c', 'Formal living room with a coffered ceiling', 'neutral'],
+  livingIndoorOutdoor: ['1604014237800-1c9102c219da', 'Living room opening onto a deck', 'warm'],
+  livingEarthTones: ['1618221195710-dd6b41faaea6', 'Living room in earth tones with a long sofa', 'neutral'],
+  livingRoundTable: ['1622866306950-81d17097d458', 'Cozy living room with a round coffee table', 'neutral'],
+  livingNeutral: ['1632829882891-5047ccc421bc', 'Neutral living room with a cream sofa', 'neutral'],
+  livingOceanDining: ['1537726235470-8504e3beef77', 'Dining room with floor-to-ceiling ocean views', 'coast'],
+  livingBoho: ['1499916078039-922301b0eb9b', 'Boho living room with plants and a woven throw', 'neutral'],
+  livingGlass: ['1503174971373-b1f69850bded', 'Large living room with glass walls to a garden', 'warm'],
+  livingGallery: ['1600210491369-e753d80a41f3', 'White living room with framed art', 'neutral'],
+  livingGrey: ['1600121848594-d8644e57abab', 'Grey living room with a pendant lamp', 'neutral'],
+  livingGreenOffice: ['1600494603989-9650cf6ddd3d', 'Green-walled room with a desk and armchair', 'neutral'],
 
   // Bedrooms
-  bedWhite: ['1600607687644-c7171b42498f', 'White bedroom with large windows'],
-  bedGreyWalls: ['1560185893-a55cbc8c57e8', 'Bedroom with grey walls and a patterned rug'],
-  bedTufted: ['1505693416388-ac5ce068fe85', 'Bedroom with a tufted headboard and bench'],
-  bedOrange: ['1540518614846-7eded433c457', 'Bedroom with orange ottomans and a red painting'],
-  bedGlassView: ['1578683010236-d716f9a3f461', 'Bedroom with floor-to-ceiling views'],
-  bedYellowPillow: ['1586105251261-72a756497a11', 'Black and white bedroom with a yellow pillow'],
-  bedClassic: ['1590490360182-c33d57733427', 'Classic bedroom with a sofa at the foot of the bed'],
-  bedBright: ['1595526114035-0d45ed16cfbf', 'Bright bedroom with white bedding'],
-  bedWarmWood: ['1611892440504-42a792e24d32', 'Warm wood bedroom opening to a garden'],
-  bedConcrete: ['1609766857041-ed402ea8069a', 'Loft bedroom with a concrete ceiling'],
-  bedChannel: ['1616594039964-ae9021a400a0', 'Bedroom with a channel-tufted bed and chandelier'],
-  bedDark: ['1617104678098-de229db51175', 'Dark-walled bedroom with a big window to the trees'],
-  bedHotel: ['1631049307264-da0ec9d70304', 'Crisp bedroom with a grey headboard'],
-  bedCream: ['1559599238-308793637427', 'Cream bedroom with a gold mirror'],
-  bedCozy: ['1562663474-6cbb3eaa4d14', 'Cozy corner with a knit throw and plants'],
+  bedWhite: ['1600607687644-c7171b42498f', 'White bedroom with large windows', 'warm'],
+  bedGreyWalls: ['1560185893-a55cbc8c57e8', 'Bedroom with grey walls and a patterned rug', 'neutral'],
+  bedTufted: ['1505693416388-ac5ce068fe85', 'Bedroom with a tufted headboard and bench', 'neutral'],
+  bedOrange: ['1540518614846-7eded433c457', 'Bedroom with orange ottomans and a red painting', 'neutral'],
+  bedGlassView: ['1578683010236-d716f9a3f461', 'Bedroom with floor-to-ceiling views', 'desert'],
+  bedYellowPillow: ['1586105251261-72a756497a11', 'Black and white bedroom with a yellow pillow', 'neutral'],
+  bedClassic: ['1590490360182-c33d57733427', 'Classic bedroom with a sofa at the foot of the bed', 'city'],
+  bedBright: ['1595526114035-0d45ed16cfbf', 'Bright bedroom with white bedding', 'suburb'],
+  bedWarmWood: ['1611892440504-42a792e24d32', 'Warm wood bedroom opening to a garden', 'tropical'],
+  bedConcrete: ['1609766857041-ed402ea8069a', 'Loft bedroom with a concrete ceiling', 'city'],
+  bedChannel: ['1616594039964-ae9021a400a0', 'Bedroom with a channel-tufted bed and chandelier', 'city'],
+  bedDark: ['1617104678098-de229db51175', 'Dark-walled bedroom with a big window to the trees', 'forest'],
+  bedHotel: ['1631049307264-da0ec9d70304', 'Crisp bedroom with a grey headboard', 'city'],
+  bedCream: ['1559599238-308793637427', 'Cream bedroom with a gold mirror', 'neutral'],
+  bedCozy: ['1562663474-6cbb3eaa4d14', 'Cozy corner with a knit throw and plants', 'neutral'],
 
   // Kitchens and baths
-  kitchenMarble: ['1556911220-bff31c812dba', 'White kitchen with a marble counter'],
-  kitchenWhite: ['1484154218962-a197022b5858', 'White kitchen with black pendant lights'],
-  kitchenIsland: ['1507089947368-19c1da9775ae', 'Kitchen island with stools and glass pendants'],
-  kitchenGreen: ['1600489000022-c2086d79f9d4', 'Green-cabinet kitchen with open shelves'],
-  bathGlass: ['1584622650111-993a426fbf0a', 'Bathroom with a glass shower and wood vanity'],
-  bathTub: ['1620626011761-996317b8d101', 'Freestanding tub by a tall window'],
-  bathStone: ['1521783593447-5702b9bfd267', 'Stone-walled bathroom with a soaking tub'],
-  bathDark: ['1600566752355-35792bedcfea', 'Dark bathroom with a soaking tub'],
+  kitchenMarble: ['1556911220-bff31c812dba', 'White kitchen with a marble counter', 'neutral'],
+  kitchenWhite: ['1484154218962-a197022b5858', 'White kitchen with black pendant lights', 'neutral'],
+  kitchenIsland: ['1507089947368-19c1da9775ae', 'Kitchen island with stools and glass pendants', 'neutral'],
+  kitchenGreen: ['1600489000022-c2086d79f9d4', 'Green-cabinet kitchen with open shelves', 'neutral'],
+  bathGlass: ['1584622650111-993a426fbf0a', 'Bathroom with a glass shower and wood vanity', 'neutral'],
+  bathTub: ['1620626011761-996317b8d101', 'Freestanding tub by a tall window', 'neutral'],
+  bathStone: ['1521783593447-5702b9bfd267', 'Stone-walled bathroom with a soaking tub', 'neutral'],
+  bathDark: ['1600566752355-35792bedcfea', 'Dark bathroom with a soaking tub', 'neutral'],
 } as const
 
+const PHOTOS = {...BASE_PHOTOS, ...MORE_PHOTOS} as const
+
 export type PhotoName = keyof typeof PHOTOS
+export const PHOTO_NAMES = Object.keys(PHOTOS) as PhotoName[]
 
 export const photo = (name: PhotoName) => ({
   url: unsplash(PHOTOS[name][0]),
   alt: PHOTOS[name][1],
+  scene: PHOTOS[name][2] as Scene,
 })
+
+/** Scenes a stay type may show; a stay's own `scenes` replaces these (narrower or wider). */
+const TYPE_SCENES: Record<SeedStay['propertyType'], Scene[]> = {
+  cabin: ['forest', 'mountain', 'lake', 'countryside', 'neutral'],
+  lodge: ['mountain', 'lake', 'forest', 'neutral'],
+  beach: ['coast', 'tropical', 'warm', 'neutral'],
+  villa: ['warm', 'desert', 'coast', 'tropical', 'countryside', 'neutral'],
+  city: ['city', 'suburb', 'neutral'],
+  apartment: ['city', 'suburb', 'neutral'],
+  farm: ['countryside', 'forest', 'mountain', 'neutral'],
+  unique: ['forest', 'mountain', 'lake', 'desert', 'coast', 'tropical', 'countryside', 'neutral'],
+}
+
+export const allowedScenes = (s: Pick<SeedStay, 'propertyType' | 'scenes'>): Scene[] =>
+  s.scenes ?? TYPE_SCENES[s.propertyType]
 
 const portrait = (id: string) =>
   `https://images.unsplash.com/photo-${id}?w=600&h=600&fit=crop&crop=faces&q=80`
@@ -161,12 +191,12 @@ export const hosts = [
   {slug: 'maya-chen', name: 'Maya', photo: '1494790108377-be9c29b29330', isSuperhost: true, joinedYear: 2018, bio: 'Interior designer turned host. I look after homes along the California coast and love recommending a quiet dinner spot.'},
   {slug: 'daniel-okafor', name: 'Daniel', photo: '1500648767791-00dcc994a43e', isSuperhost: false, joinedYear: 2021, bio: 'I grew up in Brooklyn and now host apartments in the neighborhoods I know best. Ask me about bakeries.'},
   {slug: 'claire-dubois', name: 'Claire', photo: '1438761681033-6461ffad8d80', isSuperhost: true, joinedYear: 2015, bio: 'Wine country local. My homes are close to the tasting rooms but far enough away to hear the crickets at night.'},
-  {slug: 'walt-hendricks', name: 'Walt', photo: '1472099645785-5658abf4ff4e', isSuperhost: true, joinedYear: 2012, bio: 'Retired ski patroller. I keep a few cabins in the mountains of Colorado, Oregon, and Washington, and I answer fast.'},
-  {slug: 'sofia-marquez', name: 'Sofia', photo: '1544005313-94ddf0286df2', isSuperhost: false, joinedYear: 2020, bio: 'Desert lover hosting villas in Palm Springs, Rancho Mirage, and Scottsdale. Pools are always heated in winter.'},
+  {slug: 'walt-hendricks', name: 'Walt', photo: '1472099645785-5658abf4ff4e', isSuperhost: true, joinedYear: 2012, bio: 'Retired ski patroller. I keep cabins and lodges in the mountains of the West and the woods of northern New England, and I answer fast.'},
+  {slug: 'sofia-marquez', name: 'Sofia', photo: '1544005313-94ddf0286df2', isSuperhost: false, joinedYear: 2020, bio: 'Desert lover hosting villas and unusual stays across the Southwest, from Palm Springs and Scottsdale to Sedona and Moab. Pools are always heated in winter.'},
   {slug: 'marco-bellini', name: 'Marco', photo: '1506794778202-cad84cf45f1d', isSuperhost: false, joinedYear: 2019, bio: 'Architect hosting a handful of modern villas. I care about light, quiet, and a kitchen you actually want to cook in.'},
-  {slug: 'keiko-tanaka', name: 'Keiko', photo: '1534528741775-53994a69daeb', isSuperhost: true, joinedYear: 2017, bio: 'Island-born and beach-obsessed. I host homes in Hawaii and Florida and leave snorkel gear in every one.'},
-  {slug: 'theo-park', name: 'Theo', photo: '1527980965255-d3b416303d12', isSuperhost: false, joinedYear: 2022, bio: 'City host in Seattle, Chicago, and New York. Fast Wi-Fi and a real desk are non-negotiable for me too.'},
-  {slug: 'amara-johnson', name: 'Amara', photo: '1531123897727-8f129e1688ce', isSuperhost: true, joinedYear: 2014, bio: 'Southern hospitality from the Smokies to Austin. Porch swings, local honey, and dogs welcome wherever I can.'},
+  {slug: 'keiko-tanaka', name: 'Keiko', photo: '1534528741775-53994a69daeb', isSuperhost: true, joinedYear: 2017, bio: 'Island-born and beach-obsessed. I host homes in Hawaii, Florida, and up the Atlantic coast, and leave snorkel gear in every one.'},
+  {slug: 'theo-park', name: 'Theo', photo: '1527980965255-d3b416303d12', isSuperhost: false, joinedYear: 2022, bio: 'City host in Seattle, Chicago, New York, and a few other big cities. Fast Wi-Fi and a real desk are non-negotiable for me too.'},
+  {slug: 'amara-johnson', name: 'Amara', photo: '1531123897727-8f129e1688ce', isSuperhost: true, joinedYear: 2014, bio: 'Southern hospitality from the Smokies to the Gulf and Texas Hill Country. Porch swings, local honey, and dogs welcome wherever I can.'},
 ] as const
 
 export type HostSlug = (typeof hosts)[number]['slug']
@@ -220,7 +250,7 @@ export const policies = [
 
 export const bookingSettings = {serviceFeePercent: 12}
 
-type Rules = {
+export type Rules = {
   checkInTime: string
   checkOutTime: string
   quietHoursStart?: string
@@ -230,7 +260,7 @@ type Rules = {
   additionalRules: string[]
 }
 
-const rules = (r: Partial<Rules> = {}): Rules => ({
+export const rules = (r: Partial<Rules> = {}): Rules => ({
   checkInTime: '15:00',
   checkOutTime: '11:00',
   quietHoursStart: '22:00',
@@ -244,7 +274,7 @@ const rules = (r: Partial<Rules> = {}): Rules => ({
 export type SeedStay = {
   slug: string
   title: string
-  propertyType: 'cabin' | 'beach' | 'city' | 'villa'
+  propertyType: 'cabin' | 'beach' | 'city' | 'villa' | 'apartment' | 'unique' | 'farm' | 'lodge'
   city: string
   state: string
   pricePerNight: number
@@ -262,6 +292,8 @@ export type SeedStay = {
   surroundings: string
   vibe: string[]
   photos: PhotoName[]
+  /** Overrides the type's allowed photo scenes, e.g. a desert cabin. */
+  scenes?: Scene[]
   host: HostSlug
   cancellationPolicy: PolicySlug
   houseRules: Rules
@@ -377,7 +409,7 @@ export const stays: SeedStay[] = [
     description: 'A breezy two-story house with wraparound porches, a pool, and a path down to a quiet cove. Room for the whole family and their boards.',
     surroundings: 'A private path leads down to Victoria Beach. Downtown Laguna, galleries, and the boardwalk are a five-minute drive.',
     vibe: ['sunny', 'family', 'lively', 'coastal'],
-    photos: ['lagunaHouse', 'coveCoast', 'livingSunroom', 'bedBright', 'kitchenMarble'],
+    photos: ['lagunaHouse', 'coveCoast', 'livingIndoorOutdoor', 'bedWhite', 'kitchenMarble'],
     host: 'maya-chen', cancellationPolicy: 'strict',
     houseRules: rules({additionalRules: ['Rinse sand off at the outdoor shower before coming inside.', 'Pool gate must stay closed.']}),
   },
@@ -393,7 +425,7 @@ export const stays: SeedStay[] = [
     description: 'A low, glassy retreat built around a dark-tiled pool, a short walk from Carmel Beach. Quiet evenings and fog rolling in off the bay.',
     surroundings: 'Four blocks from Carmel Beach and Ocean Avenue. Point Lobos and the start of Big Sur are a fifteen-minute drive south.',
     vibe: ['luxury', 'quiet', 'romantic', 'coastal'],
-    photos: ['carmelRetreat', 'beachSunset', 'livingGlass', 'bedClassic', 'bathTub'],
+    photos: ['carmelRetreat', 'beachSunset', 'livingGlass', 'bedCream', 'bathTub'],
     host: 'maya-chen', cancellationPolicy: 'strict',
     houseRules: rules({checkInTime: '16:00', quietHoursStart: '21:00', additionalRules: ['The pool is heated from April to October.']}),
   },
@@ -457,7 +489,7 @@ export const stays: SeedStay[] = [
     description: 'A timber lodge glowing beside a frozen pond, ten minutes from the lifts. Ski all day, then thaw out in the hot tub with the dog asleep by the fire.',
     surroundings: 'Ten minutes to the Breckenridge gondola by free shuttle, which stops at the end of the driveway. Main Street is a short drive.',
     vibe: ['cozy', 'mountain', 'family', 'snow'],
-    photos: ['breckLodge', 'alpineCabin', 'livingBeams', 'bedWarmWood', 'bathStone'],
+    photos: ['breckLodge', 'alpineCabin', 'livingBeams', 'bedDark', 'bathStone'],
     host: 'walt-hendricks', cancellationPolicy: 'strict',
     houseRules: rules({checkInTime: '16:00', checkOutTime: '10:00', additionalRules: ['A four-wheel-drive vehicle or chains are needed from November to April.', 'Ski boots stay in the mudroom.']}),
   },
@@ -537,7 +569,7 @@ export const stays: SeedStay[] = [
     description: 'A sculptural villa with an infinity pool facing the McDowell Mountains. Big enough for a family reunion, quiet enough for a long weekend.',
     surroundings: 'On two acres of desert in north Scottsdale. Golf courses and the Sonoran Preserve trailheads are minutes away, and Old Town is a twenty-minute drive.',
     vibe: ['luxury', 'modern', 'family', 'desert', 'views'],
-    photos: ['scottsdaleVilla', 'redRocks', 'livingIndoorOutdoor', 'bedChannel', 'bathDark'],
+    photos: ['scottsdaleVilla', 'redRocks', 'livingIndoorOutdoor', 'bedGlassView', 'bathDark'],
     host: 'sofia-marquez', cancellationPolicy: 'strict',
     houseRules: rules({checkInTime: '16:00', additionalRules: ['Pool heating is available for an extra charge from November to March.']}),
   },
@@ -553,7 +585,7 @@ export const stays: SeedStay[] = [
     description: 'A white villa hidden behind palms and bougainvillea, with a lap pool and glimpses of the ocean. Total privacy, ten minutes from Butterfly Beach.',
     surroundings: 'Behind a gated drive in the Montecito foothills. Coast Village Road\'s cafés are five minutes away, and Butterfly Beach is ten.',
     vibe: ['quiet', 'luxury', 'secluded', 'garden', 'romantic'],
-    photos: ['montecitoVilla', 'gardenPool', 'livingCoffered', 'bedClassic', 'bathTub'],
+    photos: ['montecitoVilla', 'gardenPool', 'livingCoffered', 'bedTufted', 'bathTub'],
     host: 'claire-dubois', cancellationPolicy: 'strict',
     houseRules: rules({quietHoursStart: '21:00', additionalRules: ['Dogs are welcome in the garden; please keep them out of the pool.']}),
   },
@@ -571,7 +603,7 @@ export const stays: SeedStay[] = [
     description: 'A converted wooden boathouse standing over the glassy north end of Lake Chelan. Wake up to mountains reflected in the water and swim straight off the deck.',
     surroundings: 'At the quiet north shore, twenty minutes up-lake from town. Wineries line the south shore, and Stehekin ferries leave from Fields Point nearby.',
     vibe: ['quiet', 'lake', 'romantic', 'views', 'secluded'],
-    photos: ['chelanBoathouse', 'mountainLake', 'livingEarthTones', 'bedWarmWood', 'bathStone'],
+    photos: ['chelanBoathouse', 'mountainLake', 'livingEarthTones', 'bedDark', 'bathStone'],
     host: 'walt-hendricks', cancellationPolicy: 'moderate',
     houseRules: rules({additionalRules: ['No diving from the deck; the water is shallow near the pilings.']}),
   },
@@ -587,7 +619,7 @@ export const stays: SeedStay[] = [
     description: 'A big log home on a hilltop with layered views of the Smoky Mountains. Long porches, a hot tub, and a game room make it a favorite for family reunions.',
     surroundings: 'Fifteen minutes from downtown Gatlinburg and the entrance to Great Smoky Mountains National Park. The last mile is a steep paved road.',
     vibe: ['family', 'cozy', 'mountain', 'views', 'rustic'],
-    photos: ['smokiesLogHome', 'porch', 'livingBeams', 'bedTufted', 'kitchenIsland'],
+    photos: ['smokiesLogHome', 'cliffCabin', 'livingBeams', 'bedTufted', 'kitchenIsland'],
     host: 'amara-johnson', cancellationPolicy: 'moderate',
     houseRules: rules({checkInTime: '16:00', checkOutTime: '10:00', additionalRules: ['Up to two dogs; a pet fee is not charged.', 'Bears are active here. Lock the trash bin every night.']}),
   },
@@ -619,7 +651,7 @@ export const stays: SeedStay[] = [
     description: 'A timber lodge with a curved pool and loungers just steps from the sand. Watch humpback whales from the lanai in winter and snorkel with turtles in summer.',
     surroundings: 'Across a lawn from Kamaole Beach III. Shops and shave ice are a short walk, and the road to Haleakala starts twenty minutes away.',
     vibe: ['tropical', 'sunny', 'family', 'relaxing'],
-    photos: ['kiheiLodge', 'tropicalPool', 'livingOceanDining', 'bedGlassView', 'bathTub'],
+    photos: ['kiheiLodge', 'tropicalPool', 'livingOceanDining', 'bedWarmWood', 'bathTub'],
     host: 'keiko-tanaka', cancellationPolicy: 'strict',
     houseRules: rules({checkInTime: '16:00', checkOutTime: '10:00', additionalRules: ['Reef-safe sunscreen only, please.', 'Beach chairs and snorkel gear are in the garage.']}),
   },
@@ -635,7 +667,7 @@ export const stays: SeedStay[] = [
     description: 'A raised cottage under swaying palms with a screened porch facing the Gulf. Bikes, beach chairs, and shelling buckets are waiting by the door.',
     surroundings: 'A two-minute walk to a quiet stretch of Gulf beach famous for shelling. The bike path runs past the driveway, and Ding Darling refuge is five minutes away.',
     vibe: ['relaxing', 'family', 'coastal', 'quiet', 'sunny'],
-    photos: ['sanibelCottage', 'palmBeach', 'livingNeutral', 'bedBright', 'kitchenMarble'],
+    photos: ['sanibelCottage', 'palmBeach', 'livingNeutral', 'bedCream', 'kitchenMarble'],
     host: 'keiko-tanaka', cancellationPolicy: 'moderate',
     houseRules: rules({additionalRules: ['Dogs are welcome on the property; check beach signs for leash rules.', 'Turn off outdoor lights at night during turtle nesting season, May to October.']}),
   },
@@ -652,6 +684,7 @@ export const stays: SeedStay[] = [
     surroundings: 'Three blocks from the beach and a five-minute walk to Haystack Rock. Bakeries and galleries on Hemlock Street are a short stroll.',
     vibe: ['cozy', 'coastal', 'walkable', 'charming'],
     photos: ['cannonCottage', 'coveCoast', 'livingBlueSofa', 'bedGreyWalls', 'kitchenWhite'],
+    scenes: ['coast', 'suburb', 'neutral'],
     host: 'walt-hendricks', cancellationPolicy: 'flexible',
     houseRules: rules({additionalRules: ['Dogs are welcome; there is a dog shower in the side yard.']}),
   },
@@ -667,7 +700,7 @@ export const stays: SeedStay[] = [
     description: 'A Spanish Colonial villa with arched loggias wrapped around a lantern-lit pool. Evenings are for the famous pink moment over the Topatopa Mountains.',
     surroundings: 'On an olive and citrus ranch at the edge of the Ojai Valley. Downtown\'s arcade, bookstores, and farm-to-table restaurants are a ten-minute drive.',
     vibe: ['luxury', 'romantic', 'quiet', 'views', 'garden'],
-    photos: ['ojaiVilla', 'cabanaPool', 'livingBeams', 'bedChannel', 'bathStone'],
+    photos: ['ojaiVilla', 'cabanaPool', 'livingBeams', 'bedWhite', 'bathStone'],
     host: 'claire-dubois', cancellationPolicy: 'strict',
     houseRules: rules({checkInTime: '16:00', quietHoursStart: '21:00', additionalRules: ['No events or amplified music.']}),
   },

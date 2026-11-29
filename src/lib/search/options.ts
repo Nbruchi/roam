@@ -19,10 +19,14 @@ export const STANCE_CRITERIA: Record<Stance, string> = {
 };
 
 export const TYPE_OPTIONS: Record<PropertyType, string> = {
-  cabin: "a cabin (also lodge, A-frame)",
+  cabin: "a cabin (also A-frame, log home)",
   beach: "a beach house (also beachfront, seaside, oceanfront home)",
-  city: "a city stay (also apartment, loft, flat, downtown)",
+  city: "a city stay (also loft, downtown home)",
   villa: "a villa",
+  apartment: "an apartment (also flat, condo, studio)",
+  unique: "a unique stay (also treehouse, yurt, tiny home, dome, glamping, houseboat)",
+  farm: "a farm stay (also ranch, farmhouse, barn, vineyard stay)",
+  lodge: "a lodge (also chalet, ski lodge, mountain lodge)",
 };
 
 export const AMENITY_OPTIONS: Record<AmenityKey, string> = {

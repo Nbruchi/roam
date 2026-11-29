@@ -25,6 +25,10 @@ export const PROPERTY_TYPES = [
   {title: 'Beach', value: 'beach'},
   {title: 'City', value: 'city'},
   {title: 'Villa', value: 'villa'},
+  {title: 'Apartment', value: 'apartment'},
+  {title: 'Unique stay', value: 'unique'},
+  {title: 'Farm', value: 'farm'},
+  {title: 'Lodge', value: 'lodge'},
 ]
 
 export const US_STATES = (

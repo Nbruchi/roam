@@ -8,16 +8,21 @@
  */
 import {getCliClient} from 'sanity/cli'
 
-import {FACTS} from './seed-facts'
+import {FACTS as BASE_FACTS} from './seed-facts'
+import {MORE_FACTS, moreStays} from './seed-stays'
 import {
+  allowedScenes,
   bookingSettings,
   cancellationPolicies,
   hostPhoto,
   hosts,
   photo,
   policies,
-  stays,
+  stays as baseStays,
 } from './seed-data'
+
+const FACTS: Record<string, string[]> = {...BASE_FACTS, ...MORE_FACTS}
+const stays = [...baseStays, ...moreStays]
 
 const client = getCliClient({apiVersion: '2026-11-01'})
 const dryRun = process.argv.includes('--dry-run')
@@ -184,6 +189,11 @@ async function main() {
     if (s.highlights.length < 2 || s.highlights.length > 4) p.push('needs 2 to 4 highlights')
     if (s.description.length < 80 || s.description.length > 700) p.push(`description is ${s.description.length} chars`)
     if (s.vibe.length < 3 || s.vibe.length > 8) p.push('needs 3 to 8 vibe words')
+    const scenes = allowedScenes(s)
+    const off = s.photos.filter((n) => !scenes.includes(photo(n).scene))
+    if (off.length) p.push(`photos outside its scenes (${scenes.join(', ')}): ${off.map((n) => `${n} [${photo(n).scene}]`).join(', ')}`)
+    if (s.photos.length < 4 || s.photos.length > 6) p.push(`has ${s.photos.length} photos (4 to 6)`)
+    if (new Set(s.photos).size !== s.photos.length) p.push('repeats a photo')
     const facts = FACTS[s.slug]
     if (!facts) p.push('has no facts')
     else {
