@@ -25,7 +25,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadError } from "@/components/home/load-states";
 import { CancellationSheet } from "@/components/stay/cancellation-sheet";
 import { HostSheet } from "@/components/stay/host-sheet";
-import { HouseRulesSheet } from "@/components/stay/house-rules-sheet";
 import { Alert, Button, Icon, IconButton, PolicyCard, PressableScale, Text } from "@/components/ui";
 import { amenityTag } from "@/data/amenity-icons";
 import { posthog } from "@/config/posthog";
@@ -39,7 +38,7 @@ import { useSearch } from "@/lib/search/search-context";
 const GALLERY_HEIGHT_RATIO = 0.9;
 const COMING_SOON_MS = 3000;
 
-type StaySheet = "house-rules" | "cancellation" | "host";
+type StaySheet = "cancellation" | "host";
 
 export default function StayDetail() {
   const { id, source } = useLocalSearchParams<{ id: string; source?: string }>();
@@ -232,7 +231,7 @@ export default function StayDetail() {
               icon={MessageCircleMore}
               title="Ask about policies"
               description="Cancellation, house rules, pets, check-in and more."
-              onPress={() => setSheet("house-rules")}
+              onPress={() => router.push({ pathname: "/stay/[id]/ask", params: { id: stay.id } })}
             />
             {stay.cancellation && (
               <PolicyCard
@@ -311,7 +310,6 @@ export default function StayDetail() {
         />
       </View>
 
-      <HouseRulesSheet stay={stay} isPresented={sheet === "house-rules"} onDismiss={closeSheet} />
       <CancellationSheet stay={stay} isPresented={sheet === "cancellation"} onDismiss={closeSheet} />
       {host && <HostSheet host={host} isPresented={sheet === "host"} onDismiss={closeSheet} />}
     </View>

@@ -6,7 +6,7 @@ import { Icon, type IconColor } from "./icon";
 
 const sizes = { sm: "size-10", nav: "size-12", md: "size-14" } as const;
 const iconSizes = { sm: 20, nav: 22, md: 24 } as const;
-const variants = { filled: "bg-surface-alt", outline: "bg-surface" } as const;
+const variants = { filled: "bg-surface-alt", outline: "bg-surface", primary: "bg-primary" } as const;
 
 export function IconButton({
   icon,
@@ -23,7 +23,7 @@ export function IconButton({
   /** Required: icon-only controls need an accessible name. */
   label: string;
   size?: keyof typeof sizes;
-  /** outline: white fill with a hairline border (auth back button). */
+  /** outline: white fill with a hairline border (auth back button). primary: yellow fill (send). */
   variant?: keyof typeof variants;
   bordered?: boolean;
   iconColor?: IconColor;
