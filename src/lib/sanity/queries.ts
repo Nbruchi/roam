@@ -1,6 +1,7 @@
 // Plain TS (no React Native). Used by the hooks in ./hooks.ts.
 // Hard constraints are always GROQ filters with values passed as params; the query string only
-// says which clauses apply. Soft words never filter.
+// says which clauses apply. Soft words never filter. The search route runs these through Sanity
+// Context, which has no params, so src/server/search/context.ts inlines only checked values.
 
 import type { Filters } from "@/lib/search/parse";
 import type { Sort } from "@/lib/search/sort";
@@ -30,9 +31,17 @@ export function buildStayFilter(f: Partial<Filters>): GroqFilter {
     clauses.push("propertyType == $type");
     params.type = f.type;
   }
+  if (f.avoidTypes?.length) {
+    clauses.push("!(propertyType in $avoidTypes)");
+    params.avoidTypes = f.avoidTypes;
+  }
   if (f.place) {
     clauses.push("(location.state == $place || lower(location.city) == lower($place))");
     params.place = f.place;
+  }
+  if (f.minPrice) {
+    clauses.push("pricePerNight >= $minPrice");
+    params.minPrice = f.minPrice;
   }
   if (f.maxPrice) {
     clauses.push("pricePerNight <= $maxPrice");
@@ -42,11 +51,20 @@ export function buildStayFilter(f: Partial<Filters>): GroqFilter {
     clauses.push("maxGuests >= $guests");
     params.guests = f.guests;
   }
-  if (f.pets) clauses.push("petsAllowed == true");
+  if (f.bedrooms) {
+    clauses.push("bedrooms >= $bedrooms");
+    params.bedrooms = f.bedrooms;
+  }
+  if (f.pets === "wanted") clauses.push("petsAllowed == true");
+  if (f.pets === "avoided") clauses.push("petsAllowed != true");
   if (f.amenities?.length) {
     clauses.push("count(amenities[@ in $amenities]) == $amenityCount");
     params.amenities = f.amenities;
     params.amenityCount = f.amenities.length;
+  }
+  if (f.avoidAmenities?.length) {
+    clauses.push("count(amenities[@ in $avoidAmenities]) == 0");
+    params.avoidAmenities = f.avoidAmenities;
   }
   return { filter: clauses.join(" && "), params };
 }
@@ -73,7 +91,11 @@ export const semanticQuery = (f: Partial<Filters>, text: string) => {
   };
 };
 
-export const countQuery = (f: Partial<Filters>) => {
+/** Search results: Best match with ranking words ranks by meaning; everything else is a sorted list. */
+export const searchQuery = (f: Filters, sort: Sort) =>
+  sort === "best" && f.soft.length > 0 ? semanticQuery(f, f.soft.join(" ")) : listQuery(f, sort);
+
+export const countQuery =(f: Partial<Filters>) => {
   const { filter, params } = buildStayFilter(f);
   return { query: `count(*[${filter}])`, params };
 };
@@ -93,3 +115,12 @@ export const STAY_QUERY = `*[_type == "property" && slug.current == $id && !(_id
 export const BOOKING_SETTINGS_QUERY = `*[_id == "bookingSettings"][0]{serviceFeePercent}`;
 
 export const CITIES_QUERY = `array::unique(*[_type == "property" && !(_id in path("drafts.**"))].location.city)`;
+
+/** Roam-wide policy text, read by /api/ask to check Knowledge Base quotes word for word. */
+export const POLICY_TEXT_QUERY = `*[_type == "policy" && !(_id in path("drafts.**"))]{title, body}`;
+
+/** Profile tab: the design's "Free cancellation" card (the moderate policy) and the Roam policies its sheets show. */
+export const PROFILE_CONTENT_QUERY = `{
+  "cancellation": *[_type == "cancellationPolicy" && slug.current == "moderate" && !(_id in path("drafts.**"))][0]{headline, summary},
+  "policies": *[_type == "policy" && slug.current in ["support", "cancellations"] && !(_id in path("drafts.**"))]{title, "slug": slug.current, body}
+}`;

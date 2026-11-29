@@ -63,3 +63,11 @@ export type CancellationPolicy = {
 };
 
 export type BookingSettings = { serviceFeePercent: number };
+
+/** A Roam-wide policy, body shown word for word. */
+export type RoamPolicy = { title: string; slug: string; body: string };
+
+export type ProfileContent = {
+  cancellation: { headline: string; summary: string } | null;
+  policies: RoamPolicy[];
+};

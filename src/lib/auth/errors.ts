@@ -1,4 +1,4 @@
-import { isClerkAPIResponseError } from "@clerk/expo";
+import { isClerkAPIResponseError, isClerkRuntimeError } from "@clerk/expo";
 
 const FALLBACK = "Something went wrong. Please try again.";
 
@@ -13,7 +13,14 @@ const MESSAGES: Record<string, string> = {
   client_state_invalid: "This sign-up has expired. Go back and start again.",
   form_password_pwned: "This password has appeared in a data breach. Choose a different one.",
   form_password_length_too_short: "Use at least 8 characters for your password.",
+  form_param_max_length_exceeded: "That's too long. Shorten it and try again.",
+  form_param_format_invalid: "That doesn't look right. Check it and try again.",
 };
+
+/** True when the guest closed the reverification sheet; not an error to show. */
+export function isReverificationCancelled(error: unknown) {
+  return isClerkRuntimeError(error) && error.code === "reverification_cancelled";
+}
 
 /** Clerk codes whose own long message is already guest-facing (lockouts, rate limits). */
 const USE_CLERK_MESSAGE = new Set(["too_many_requests", "user_locked"]);

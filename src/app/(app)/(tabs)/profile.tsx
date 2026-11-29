@@ -1,61 +1,137 @@
-import { useClerk, useUser } from "@clerk/expo";
+import { useUser } from "@clerk/expo";
 import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+import { Bell, Briefcase, CircleHelp, CreditCard, FileText, MapPin, Settings, Star, UserRound } from "lucide-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Alert, Button, Text } from "@/components/ui";
-import { posthog } from "@/config/posthog";
-import { authErrorMessage } from "@/lib/auth/errors";
+import { Wordmark } from "@/components/onboarding/brand";
+import { ComingSoonSheet, PolicySheet } from "@/components/profile/info-sheets";
+import { Icon, IconButton, PolicyCard, ProfileGroup, ProfileRow, Text } from "@/components/ui";
+import { homeCity } from "@/lib/profile";
+import { useProfileContent } from "@/lib/sanity/hooks";
+import { useSearch } from "@/lib/search/search-context";
 
-/** Simple profile until profile.png gets its own plan. Signing out sends the (app) guard back to sign in. */
+type PolicySlug = "support" | "cancellations";
+
+/** Profile tab (profile.png): who's signed in, their stats, and the account and preference rows. */
 export default function Profile() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { user } = useUser();
-  const { signOut } = useClerk();
-  const [signingOut, setSigningOut] = useState(false);
-  const [error, setError] = useState<string>();
-  const email = user?.primaryEmailAddress?.emailAddress;
+  const { saved } = useSearch();
+  const content = useProfileContent();
+  const [comingSoon, setComingSoon] = useState<string>();
+  const [policySlug, setPolicySlug] = useState<PolicySlug>();
 
-  const onSignOut = async () => {
-    setSigningOut(true);
-    setError(undefined);
-    try {
-      // Capture before Clerk clears the session; the root identity bridge then resets PostHog.
-      posthog?.capture("signed_out");
-      await signOut();
-    } catch (e) {
-      setError(authErrorMessage(e, "profile: signOut()"));
-      setSigningOut(false);
-    }
-  };
+  const city = homeCity(user);
+  const policy = content.data?.policies.find((p) => p.slug === policySlug);
+  const cancellation = content.data?.cancellation;
 
   return (
-    <ScrollView
-      className="flex-1 bg-surface"
-      contentContainerClassName="gap-8 px-5"
-      contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: 140 }}
-    >
-      <Text variant="heading">Profile</Text>
-      <View className="flex-row items-center gap-4">
-        <View className="size-20 overflow-hidden rounded-full bg-highlight-soft">
-          {user?.imageUrl && <Image source={{ uri: user.imageUrl }} contentFit="cover" style={{ flex: 1 }} />}
+    <View className="flex-1 bg-surface">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="gap-4 px-5"
+        contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 140 }}
+      >
+        <View className="flex-row items-center justify-between pb-2">
+          <Wordmark height={40} />
+          <IconButton
+            icon={Settings}
+            label="Settings"
+            bordered={false}
+            onPress={() => router.push("/profile/settings")}
+          />
         </View>
-        <View className="flex-1 gap-1">
-          <Text variant="title" numberOfLines={1}>
-            {user?.fullName || "Roam guest"}
-          </Text>
-          {email && (
-            <Text variant="caption" numberOfLines={1}>
-              {email}
+
+        <View className="flex-row items-center gap-4 rounded-xl bg-surface-alt/60 p-4">
+          <View className="size-[104px] overflow-hidden rounded-full bg-highlight-soft">
+            {user?.imageUrl && (
+              <Image
+                source={{ uri: user.imageUrl }}
+                contentFit="cover"
+                style={{ flex: 1 }}
+                accessibilityLabel="Your profile photo"
+              />
+            )}
+          </View>
+          <View className="flex-1 items-start gap-1">
+            <Text variant="profileName" numberOfLines={2}>
+              {user?.fullName || "Roam guest"}
             </Text>
-          )}
+            {city && (
+              <View className="flex-row items-center gap-1">
+                <Icon icon={MapPin} size={18} color="inkMuted" />
+                <Text className="flex-1" numberOfLines={1}>
+                  {city}
+                </Text>
+              </View>
+            )}
+            <View className="mt-1 flex-row items-center gap-2 rounded-full bg-lavender-soft px-4 py-2">
+              <Icon icon={Star} size={20} color="primary" fill="primary" />
+              <Text variant="label" className="font-jakarta-medium">
+                Roam Explorer
+              </Text>
+            </View>
+          </View>
         </View>
+
+        <View className="flex-row rounded-xl border border-line py-4">
+          <Stat value="0" label="Trips" />
+          <View className="my-1 w-px bg-line" />
+          <Stat value={String(saved.size)} label="Saved" />
+          <View className="my-1 w-px bg-line" />
+          <Stat value="–" label="Rating" star />
+        </View>
+
+        <Section title="Account">
+          <ProfileRow tile icon={UserRound} title="Personal info" onPress={() => router.push("/profile/personal-info")} />
+          <ProfileRow tile icon={CreditCard} title="Payment methods" onPress={() => setComingSoon("Payment methods")} />
+          <ProfileRow tile icon={Briefcase} title="Trips" onPress={() => router.navigate("/trips")} />
+        </Section>
+
+        <Section title="Preferences">
+          <ProfileRow tile icon={Bell} title="Notifications" onPress={() => setComingSoon("Notifications")} />
+          <ProfileRow tile icon={CircleHelp} title="Help & support" onPress={() => setPolicySlug("support")} />
+        </Section>
+
+        {cancellation && (
+          <PolicyCard
+            icon={FileText}
+            title={cancellation.headline}
+            description={cancellation.summary}
+            onPress={() => setPolicySlug("cancellations")}
+          />
+        )}
+      </ScrollView>
+
+      <ComingSoonSheet title={comingSoon} onDismiss={() => setComingSoon(undefined)} />
+      <PolicySheet policy={policy} isPresented={!!policySlug} onDismiss={() => setPolicySlug(undefined)} />
+    </View>
+  );
+}
+
+function Stat({ value, label, star }: { value: string; label: string; star?: boolean }) {
+  return (
+    <View className="flex-1 items-center gap-1" accessible accessibilityLabel={`${label}: ${value === "–" ? "none yet" : value}`}>
+      <View className="flex-row items-center gap-1.5">
+        {star && <Icon icon={Star} size={22} color="primary" fill="primary" />}
+        <Text variant="title">{value}</Text>
       </View>
-      <View className="gap-4">
-        {error && <Alert variant="error" message={error} />}
-        <Button title="Sign out" variant="secondary" loading={signingOut} onPress={onSignOut} />
-      </View>
-    </ScrollView>
+      <Text>{label}</Text>
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View className="gap-3 rounded-xl bg-surface-alt/60 p-2 pt-5">
+      <Text variant="section" className="px-3">
+        {title}
+      </Text>
+      <ProfileGroup inset>{children}</ProfileGroup>
+    </View>
   );
 }

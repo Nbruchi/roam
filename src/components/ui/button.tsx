@@ -9,6 +9,8 @@ import { Text } from "./text";
 const variants = {
   primary: "bg-primary border-primary active:opacity-80",
   secondary: "bg-surface border-line active:bg-surface-alt",
+  /** Destructive confirmations (delete account). */
+  danger: "bg-danger border-danger active:opacity-80",
 } as const;
 
 export function Button({
@@ -47,11 +49,13 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <ActivityIndicator color={colors.ink} />
+        <ActivityIndicator color={variant === "danger" ? colors.white : colors.ink} />
       ) : (
         <>
           {leadingNode ?? (leading && <Icon icon={leading} />)}
-          <Text variant="button">{title}</Text>
+          <Text variant="button" className={variant === "danger" ? "text-surface" : undefined}>
+            {title}
+          </Text>
           {trailingIcon && (
             <View className="absolute right-6">
               <Icon icon={trailingIcon} />

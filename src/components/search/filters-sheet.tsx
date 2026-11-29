@@ -14,7 +14,8 @@ const PRICES = [undefined, 150, 300, 500] as const;
 
 /**
  * Filter sheet (not designed; built from existing components). Edits a draft of the active
- * filters; only "Show N stays" applies it. Place and soft words carry over untouched.
+ * filters; only "Show N stays" applies it. Fields it doesn't edit (place, min price, bedrooms,
+ * avoided options, vibes) carry over untouched. "Clear all" clears every field.
  * The draft starts from the active filters on mount, so the caller remounts it (a new `key`)
  * each time it opens.
  */
@@ -34,7 +35,7 @@ export function FiltersSheet({ isPresented, onDismiss }: { isPresented: boolean;
       type: draft.type ?? "any",
       max_price: draft.maxPrice ?? null,
       guests: draft.guests ?? null,
-      pet_friendly: !!draft.pets,
+      pet_friendly: draft.pets === "wanted",
       amenities_count: draft.amenities.length,
       result_count: count ?? null,
     });
@@ -53,7 +54,10 @@ export function FiltersSheet({ isPresented, onDismiss }: { isPresented: boolean;
             title="Clear all"
             variant="secondary"
             className="flex-1"
-            onPress={() => edit({ ...emptyFilters(), place: undefined, soft: [] })}
+            onPress={() => {
+              selectionTick();
+              setDraft(emptyFilters());
+            }}
           />
           <Button
             title={count === undefined ? "Counting…" : `Show ${count} ${count === 1 ? "stay" : "stays"}`}
@@ -117,7 +121,11 @@ export function FiltersSheet({ isPresented, onDismiss }: { isPresented: boolean;
 
         <View className="flex-row items-center justify-between">
           <Text variant="label">Pet friendly</Text>
-          <Toggle label="Pet friendly" value={!!draft.pets} onValueChange={(v) => edit({ pets: v || undefined })} />
+          <Toggle
+            label="Pet friendly"
+            value={draft.pets === "wanted"}
+            onValueChange={(v) => edit({ pets: v ? "wanted" : undefined })}
+          />
         </View>
 
         <Section title="Amenities">

@@ -242,6 +242,12 @@ export default function DesignSystem() {
           <ProfileRow icon={CreditCard} title="Payment methods" />
           <ProfileRow icon={Briefcase} title="Trips" />
         </ProfileGroup>
+        <View className="rounded-xl bg-surface-alt p-2">
+          <ProfileGroup inset>
+            <ProfileRow tile icon={UserRound} title="Personal info" />
+            <ProfileRow tile icon={CreditCard} title="Payment methods" />
+          </ProfileGroup>
+        </View>
       </Section>
 
       <Section n="10" title="Bottom navigation">
