@@ -48,3 +48,7 @@ example
 # agent skill links (machine-specific; real files live in .agents/skills)
 .claude/skills/
 .env.local
+
+# local scratch: PostHog wizard files and a duplicate copy of .agents/skills
+.posthog/
+agent/
