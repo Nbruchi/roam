@@ -118,3 +118,9 @@ export const CITIES_QUERY = `array::unique(*[_type == "property" && !(_id in pat
 
 /** Roam-wide policy text, read by /api/ask to check Knowledge Base quotes word for word. */
 export const POLICY_TEXT_QUERY = `*[_type == "policy" && !(_id in path("drafts.**"))]{title, body}`;
+
+/** Profile tab: the design's "Free cancellation" card (the moderate policy) and the Roam policies its sheets show. */
+export const PROFILE_CONTENT_QUERY = `{
+  "cancellation": *[_type == "cancellationPolicy" && slug.current == "moderate" && !(_id in path("drafts.**"))][0]{headline, summary},
+  "policies": *[_type == "policy" && slug.current in ["support", "cancellations"] && !(_id in path("drafts.**"))]{title, "slug": slug.current, body}
+}`;

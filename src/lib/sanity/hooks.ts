@@ -5,8 +5,8 @@ import { emptyFilters, parse, type Filters } from "@/lib/search/parse";
 import { searchKey, type SearchRequest, type SearchResponse } from "@/lib/search/request";
 
 import { sanityQuery } from "./fetch";
-import { BOOKING_SETTINGS_QUERY, CITIES_QUERY, countQuery, listQuery, searchQuery, STAY_QUERY } from "./queries";
-import type { BookingSettings, StayCard, StayDetail } from "./types";
+import { BOOKING_SETTINGS_QUERY, CITIES_QUERY, countQuery, listQuery, PROFILE_CONTENT_QUERY, searchQuery, STAY_QUERY } from "./queries";
+import type { BookingSettings, ProfileContent, StayCard, StayDetail } from "./types";
 import { seedQuery, useCachedQuery, useSanityQuery } from "./use-sanity-query";
 
 /** The route reads the sentence with Jev and queries through Context; past this, the app falls back. */
@@ -129,4 +129,9 @@ export function useSearchResults(request: SearchRequest | null) {
     },
     { keepPrevious: true },
   );
+}
+
+/** Profile tab: the cancellation card and the support / cancellations policy text. */
+export function useProfileContent() {
+  return useSanityQuery<ProfileContent>(PROFILE_CONTENT_QUERY);
 }

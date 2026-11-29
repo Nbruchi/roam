@@ -51,6 +51,11 @@
   --text-hero--letter-spacing: -1.5px;
   --text-heading: 28px;
   --text-heading--line-height: 1.2143;
+  --text-profile-name: 26px;
+  --text-profile-name--line-height: 1.2;
+  --text-profile-name--letter-spacing: -0.5px;
+  --text-section: 18px;
+  --text-section--line-height: 1.3333;
   --text-title: 20px;
   --text-title--line-height: 1.3;
   --text-body: 16px;

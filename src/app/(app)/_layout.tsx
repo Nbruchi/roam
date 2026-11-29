@@ -14,6 +14,8 @@ export default function AppLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="stay/[id]/index" />
         <Stack.Screen name="stay/[id]/ask" />
+        <Stack.Screen name="profile/personal-info" />
+        <Stack.Screen name="profile/settings" />
       </Stack>
     </SearchProvider>
   );
