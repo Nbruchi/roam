@@ -1,7 +1,7 @@
 export { Alert } from "./alert";
 export { Button } from "./button";
 export { Chip } from "./chip";
-export { GlassTabBar } from "./glass-tab-bar";
+export { GlassTabBar, type TabItem } from "./glass-tab-bar";
 export { Icon } from "./icon";
 export { IconButton } from "./icon-button";
 export { Input } from "./input";
