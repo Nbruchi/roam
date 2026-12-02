@@ -7,16 +7,25 @@
 // succeeded       → booking "confirmed".
 // canceled / requires_payment_method → booking "cancelled", checkout "failed".
 
+import { captureServer, captureServerException } from "@/server/analytics";
+
 import { isOverlap, sql, withRetry, withTransaction } from "./db";
 import { stripe, type Stripe } from "./stripe";
 
 type CheckoutRow = {
   id: string;
+  user_id: string;
+  stay_slug: string;
+  nights: number;
+  guests: number;
   status: string;
   payment_intent_id: string | null;
   total_cents: number;
   currency: string;
 };
+
+/** Which caller ran this fulfilment, for analytics. */
+export type FulfilledBy = "checkout" | "webhook" | "status_poll";
 
 export type FulfillOutcome = "confirmed" | "capturing" | "conflict" | "failed" | "pending" | "ignored";
 
@@ -35,25 +44,46 @@ async function setCheckout(id: string, status: string, onlyFrom: string[]) {
   await withRetry(() => sql()`update checkouts set status = ${status} where id = ${id} and status = any(${onlyFrom})`);
 }
 
-async function confirmBooking(pi: Stripe.PaymentIntent, checkoutId: string): Promise<FulfillOutcome> {
-  const rows = await withRetry(
+/** Shared analytics properties for one checkout. Ids, counts, and money only. */
+const bookingProps = (checkout: CheckoutRow, by: FulfilledBy) => ({
+  stay_id: checkout.stay_slug,
+  nights: checkout.nights,
+  guests: checkout.guests,
+  fulfilled_by: by,
+});
+
+async function confirmBooking(pi: Stripe.PaymentIntent, checkout: CheckoutRow, by: FulfilledBy): Promise<FulfillOutcome> {
+  // Only the capturing → confirmed transition returns a row, so the revenue event fires once.
+  const moved = await withRetry(
     () => sql()`
       update bookings set status = 'confirmed', confirmed_at = coalesce(confirmed_at, now())
-      where payment_intent_id = ${pi.id} and status in ('capturing', 'confirmed')
+      where payment_intent_id = ${pi.id} and status = 'capturing'
       returning id`,
   );
-  await setCheckout(checkoutId, "paid", ["open", "paid"]);
-  if (rows.length === 0) console.error("[booking] PaymentIntent succeeded with no live booking", pi.id);
-  return rows.length ? "confirmed" : "failed";
+  await setCheckout(checkout.id, "paid", ["open", "paid"]);
+  if (moved.length > 0) {
+    await captureServer(checkout.user_id, "booking_completed", {
+      ...bookingProps(checkout, by),
+      total_cents: checkout.total_cents,
+      currency: checkout.currency,
+    });
+    return "confirmed";
+  }
+  const [live] = (await withRetry(
+    () => sql()`select status from bookings where payment_intent_id = ${pi.id}`,
+  )) as { status: string }[];
+  if (live?.status === "confirmed") return "confirmed";
+  console.error("[booking] PaymentIntent succeeded with no live booking", pi.id);
+  return "failed";
 }
 
-export async function fulfillPayment(paymentIntentId: string): Promise<FulfillOutcome> {
+export async function fulfillPayment(paymentIntentId: string, by: FulfilledBy): Promise<FulfillOutcome> {
   const pi = await stripe().paymentIntents.retrieve(paymentIntentId);
   const checkoutId = pi.metadata?.checkoutId;
   if (!checkoutId) return "ignored"; // not a Roam booking payment
 
   const [checkout] = (await withRetry(
-    () => sql()`select id, status, payment_intent_id, total_cents, currency from checkouts where id = ${checkoutId}`,
+    () => sql()`select id, user_id, stay_slug, nights, guests, status, payment_intent_id, total_cents, currency from checkouts where id = ${checkoutId}`,
   )) as CheckoutRow[];
   if (!checkout) {
     console.error("[booking] PaymentIntent points at a missing checkout", pi.id);
@@ -92,6 +122,7 @@ export async function fulfillPayment(paymentIntentId: string): Promise<FulfillOu
         if (!isOverlap(error)) throw error;
         await setCheckout(checkout.id, "conflict", ["open", "paid"]);
         await cancelIntent(pi.id);
+        await captureServer(checkout.user_id, "booking_conflict", bookingProps(checkout, by));
         return "conflict";
       }
 
@@ -108,13 +139,15 @@ export async function fulfillPayment(paymentIntentId: string): Promise<FulfillOu
         await withRetry(() => sql()`update bookings set status = 'cancelled' where payment_intent_id = ${pi.id} and status = 'capturing'`);
         await setCheckout(checkout.id, "failed", ["open", "paid"]);
         await cancelIntent(pi.id);
+        await captureServer(checkout.user_id, "booking_capture_failed", bookingProps(checkout, by));
+        await captureServerException(error, checkout.user_id, { stay_id: checkout.stay_slug, step: "capture" });
         return "failed";
       }
-      return captured.status === "succeeded" ? confirmBooking(captured, checkout.id) : "capturing";
+      return captured.status === "succeeded" ? confirmBooking(captured, checkout, by) : "capturing";
     }
 
     case "succeeded":
-      return confirmBooking(pi, checkout.id);
+      return confirmBooking(pi, checkout, by);
 
     case "canceled":
     case "requires_payment_method":

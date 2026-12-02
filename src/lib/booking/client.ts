@@ -132,9 +132,12 @@ export const createCheckout = (body: CheckoutBody, getToken: GetToken, timeoutMs
  * second hold. Throws the real error for a decline or conflict, or an `in_progress` error if the
  * result is still unknown after RECOVERY_MS.
  */
-export async function checkoutWithRecovery(body: CheckoutBody, getToken: GetToken): Promise<CheckoutResponse> {
+export async function checkoutWithRecovery(
+  body: CheckoutBody,
+  getToken: GetToken,
+): Promise<CheckoutResponse & { recovered: boolean }> {
   try {
-    return await createCheckout(body, getToken);
+    return { ...(await createCheckout(body, getToken)), recovered: false };
   } catch (error) {
     if (!isUnknownOutcome(error)) throw error;
     console.warn("[booking] checkout response lost; asking again", (error as Error).message);
@@ -143,7 +146,7 @@ export async function checkoutWithRecovery(body: CheckoutBody, getToken: GetToke
   while (Date.now() < until) {
     await sleep(2000);
     try {
-      return await createCheckout(body, getToken, TIMEOUT_MS);
+      return { ...(await createCheckout(body, getToken, TIMEOUT_MS)), recovered: true };
     } catch (error) {
       if (!isUnknownOutcome(error)) throw error;
     }

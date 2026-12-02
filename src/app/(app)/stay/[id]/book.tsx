@@ -93,6 +93,35 @@ export default function BookStay() {
   const quoteTaken = quoteError instanceof BookingRouteError && quoteError.reason === "unavailable";
   const quoteMine = quoteError instanceof BookingRouteError && quoteError.reason === "already_booked";
 
+  // Top of the booking funnel: once per visit to this screen.
+  useEffect(() => {
+    if (id) posthog?.capture("booking_opened", { stay_id: id });
+  }, [id]);
+
+  // Each distinct price the guest sees, and each one the server refused.
+  const lastQuoteEvent = useRef<string>(undefined);
+  const quoteErrorReason = quoteError instanceof BookingRouteError ? (quoteError.reason ?? `http_${quoteError.status}`) : quoteError ? "error" : undefined;
+  useEffect(() => {
+    const key = quote
+      ? `shown:${quote.checkIn}:${quote.checkOut}:${quote.guests}:${quote.totalCents}`
+      : quoteErrorReason
+        ? `failed:${range.checkIn}:${range.checkOut}:${guests}:${quoteErrorReason}`
+        : undefined;
+    if (!key || key === lastQuoteEvent.current) return;
+    lastQuoteEvent.current = key;
+    if (quote) {
+      posthog?.capture("booking_quote_shown", {
+        stay_id: id,
+        nights: quote.nights,
+        guests: quote.guests,
+        total_cents: quote.totalCents,
+        currency: quote.currency,
+      });
+    } else {
+      posthog?.capture("booking_quote_failed", { stay_id: id, reason: quoteErrorReason ?? "error" });
+    }
+  }, [quote, quoteErrorReason, id, range.checkIn, range.checkOut, guests]);
+
   // Someone else took these nights since the calendar loaded: show them as taken.
   useEffect(() => {
     if (quoteTaken) availability.retry();
@@ -113,8 +142,20 @@ export default function BookStay() {
     }
   };
 
-  const failed = (reason: "declined" | "conflict" | "cancelled" | "timeout" | "error") =>
-    posthog?.capture("checkout_failed", { stay_id: id, reason });
+  type FailReason = "declined" | "conflict" | "cancelled" | "timeout" | "error" | "price_changed" | "already_booked" | "unknown";
+  const failed = (reason: FailReason) => posthog?.capture("checkout_failed", { stay_id: id, reason });
+  const failReason = (error: unknown): FailReason => {
+    const reason = error instanceof BookingRouteError ? error.reason : undefined;
+    if (reason === "declined") return "declined";
+    if (reason === "unavailable") return "conflict";
+    if (reason === "price_changed" || reason === "already_booked") return reason;
+    return "error";
+  };
+  /** Errors that aren't a guest or payment outcome go to PostHog error tracking. */
+  const reportError = (error: unknown, step: string) => {
+    if (error instanceof BookingRouteError && error.status > 0 && error.status < 500) return;
+    posthog?.captureException(error instanceof Error ? error : new Error(String(error)), { stay_id: id, step });
+  };
 
   const pay = async () => {
     if (!quote || phase !== "idle") return;
@@ -145,9 +186,12 @@ export default function BookStay() {
           try {
             const res = await checkoutWithRecovery(body, getToken);
             checkoutId.current = res.checkoutId;
+            if (res.recovered) posthog?.capture("checkout_recovered", { stay_id: id, outcome: "recovered" });
             intentCreationCallback({ clientSecret: res.clientSecret });
           } catch (error) {
             serverError.current = error;
+            if (isUnknownOutcome(error)) posthog?.capture("checkout_recovered", { stay_id: id, outcome: "unknown" });
+            else reportError(error, "checkout");
             const copy = bookingErrorCopy(error);
             intentCreationCallback({ error: { code: PaymentSheetError.Failed, message: copy, localizedMessage: copy } });
           }
@@ -156,6 +200,7 @@ export default function BookStay() {
     });
     if (initError) {
       console.warn("[book] PaymentSheet init failed", initError.code, initError.message);
+      reportError(new Error(`PaymentSheet init failed: ${initError.code}`), "sheet_init");
       setMessage({ text: "Payment couldn't start. Try again in a moment.", variant: "error" });
       failed("error");
       setPhase("idle");
@@ -169,13 +214,12 @@ export default function BookStay() {
         // Never call an unknown result a failure: the server may have taken the payment.
         setSlowText("We're checking whether your payment went through. Don't pay again until this finishes.");
         setPhase("slow");
-        failed("timeout");
+        failed("unknown");
         return;
       }
       if (serverError.current) {
         handleServerError(serverError.current);
-        const reason = (serverError.current as BookingRouteError).reason;
-        failed(reason === "declined" ? "declined" : reason === "unavailable" ? "conflict" : "error");
+        failed(failReason(serverError.current));
       } else if (error.code === PaymentSheetError.Canceled) {
         failed("cancelled");
       } else {
@@ -199,7 +243,13 @@ export default function BookStay() {
     if (status.state === "confirmed") {
       setPhase("confirmed");
       successNotification(); // same moment the badge appears
-      posthog?.capture("booking_confirmed", { stay_id: id, nights: quote.nights });
+      posthog?.capture("booking_confirmed", {
+        stay_id: id,
+        nights: quote.nights,
+        guests: quote.guests,
+        total_cents: quote.totalCents,
+        currency: quote.currency,
+      });
       void trips.refresh();
       availability.retry();
     } else if (status.state === "conflict") {
@@ -231,6 +281,7 @@ export default function BookStay() {
         if (isUnknownOutcome(error)) return setPhase("slow");
         setPhase("idle");
         handleServerError(error);
+        reportError(error, "check_again");
         return;
       }
     }
@@ -239,6 +290,16 @@ export default function BookStay() {
     if (status.state === "confirmed") {
       setPhase("confirmed");
       successNotification();
+      if (quote) {
+        posthog?.capture("booking_confirmed", {
+          stay_id: id,
+          nights: quote.nights,
+          guests: quote.guests,
+          total_cents: quote.totalCents,
+          currency: quote.currency,
+          via: "check_again",
+        });
+      }
       void trips.refresh();
       availability.retry();
     } else if (status.state === "conflict" || status.state === "failed") {

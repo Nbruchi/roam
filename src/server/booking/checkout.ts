@@ -11,6 +11,7 @@ import { deferTask } from "expo-server";
 
 import type { CheckoutResponse, CheckoutState, CheckoutStatusResponse } from "@/lib/booking/api";
 import { HOLD_MINUTES } from "@/lib/booking/rules";
+import { captureServer, captureServerException } from "@/server/analytics";
 
 import { failIfTaken, takenBy } from "./availability";
 import { sql, sqlState, withRetry, withTransaction } from "./db";
@@ -27,7 +28,7 @@ const guestMessage = (message: string | undefined) => (message ?? "Your card was
 /** Runs after the response is sent. Falls back to a detached promise where the runtime can't defer. */
 function afterResponse(task: () => Promise<unknown>) {
   const run = () =>
-    task().catch((error) => console.error("[booking] fulfill after response failed", (error as Error).message));
+    task().catch((error) => console.error("[booking] after-response task failed", (error as Error).message));
   try {
     deferTask(run);
   } catch {
@@ -35,20 +36,31 @@ function afterResponse(task: () => Promise<unknown>) {
   }
 }
 
-type AttemptRow = { id: string; status: string; payment_intent_id: string | null };
+type AttemptRow = { id: string; status: string; payment_intent_id: string | null; stay_slug: string };
 
 /** The same Pay tap again: answer from what the first request did, without re-pricing or a new hold. */
-async function replayAttempt(row: AttemptRow): Promise<CheckoutResponse> {
-  if (row.status === "conflict") fail(409, "unavailable");
+async function replayAttempt(row: AttemptRow, userId: string): Promise<CheckoutResponse> {
+  const replayed = (outcome: "returned" | "in_progress" | "declined" | "conflict" | "error") =>
+    afterResponse(() => captureServer(userId, "checkout_replayed", { stay_id: row.stay_slug, outcome }));
+  if (row.status === "conflict") {
+    replayed("conflict");
+    fail(409, "unavailable");
+  }
   if (!row.payment_intent_id) {
-    if (row.status === "open") fail(409, "in_progress"); // the first request is still talking to Stripe
+    if (row.status === "open") {
+      replayed("in_progress");
+      fail(409, "in_progress"); // the first request is still talking to Stripe
+    }
+    replayed("error");
     fail(502, "payment_error");
   }
   const pi = await stripe().paymentIntents.retrieve(row.payment_intent_id);
   if (row.status === "failed" && (pi.status === "requires_payment_method" || pi.status === "canceled")) {
+    replayed("declined");
     fail(402, "declined", { message: guestMessage(pi.last_payment_error?.message) });
   }
   if (!pi.client_secret) fail(502, "payment_error");
+  replayed("returned");
   return { checkoutId: row.id, clientSecret: pi.client_secret };
 }
 
@@ -59,9 +71,9 @@ export async function createCheckout(userId: string, body: Record<string, unknow
   if (!token || !attemptId || typeof expected !== "number" || !Number.isInteger(expected)) fail(400, "invalid_body");
 
   const [seen] = (await withRetry(
-    () => sql()`select id, status, payment_intent_id from checkouts where user_id = ${userId} and attempt_id = ${attemptId}`,
+    () => sql()`select id, status, payment_intent_id, stay_slug from checkouts where user_id = ${userId} and attempt_id = ${attemptId}`,
   )) as AttemptRow[];
-  if (seen) return replayAttempt(seen);
+  if (seen) return replayAttempt(seen, userId);
 
   const { stay, request } = await readStayRequest(body);
   const quote = buildQuote(stay, request);
@@ -129,8 +141,13 @@ export async function createCheckout(userId: string, body: Record<string, unknow
       () => sql()`update checkouts set status = 'failed', payment_intent_id = coalesce(payment_intent_id, ${piId ?? null})
                   where id = ${checkoutId} and status = 'open'`,
     );
-    if (isCardError(error)) fail(402, "declined", { message: guestMessage(error.message) });
+    if (isCardError(error)) {
+      const declineCode = error.decline_code ?? error.code ?? "card_error";
+      afterResponse(() => captureServer(userId, "checkout_declined", { stay_id: stay.slug, decline_code: declineCode }));
+      fail(402, "declined", { message: guestMessage(error.message) });
+    }
     console.error("[booking] PaymentIntent create failed", (error as Error).message);
+    afterResponse(() => captureServerException(error, userId, { stay_id: stay.slug, step: "payment_intent_create" }));
     fail(502, "payment_error");
   }
 
@@ -140,11 +157,23 @@ export async function createCheckout(userId: string, body: Record<string, unknow
 
   if (pi.status === "requires_payment_method") {
     await withRetry(() => sql()`update checkouts set status = 'failed' where id = ${checkoutId} and status = 'open'`);
+    const declineCode = pi.last_payment_error?.decline_code ?? pi.last_payment_error?.code ?? "card_error";
+    afterResponse(() => captureServer(userId, "checkout_declined", { stay_id: stay.slug, decline_code: declineCode }));
     fail(402, "declined", { message: guestMessage(pi.last_payment_error?.message) });
   }
+  afterResponse(() =>
+    captureServer(userId, "checkout_hold_placed", {
+      stay_id: stay.slug,
+      nights: request.nights,
+      guests: request.guests,
+      total_cents: quote.totalCents,
+      currency: quote.currency,
+      payment_status: pi.status,
+    }),
+  );
   // Authorized (no 3-D Secure): write the booking and capture right after answering. A conflict
   // cancels the hold and reaches the app through its status poll.
-  if (pi.status === "requires_capture") afterResponse(() => fulfillPayment(pi.id));
+  if (pi.status === "requires_capture") afterResponse(() => fulfillPayment(pi.id, "checkout"));
 
   if (!pi.client_secret) fail(502, "payment_error");
   return { checkoutId, clientSecret: pi.client_secret };
@@ -174,9 +203,10 @@ export async function checkoutState(checkoutId: string, userId: string): Promise
   let row = await readStatus(checkoutId, userId);
   if (!row) fail(404, "not_found");
   if (toState(row) === "pending" && row.payment_intent_id) {
-    await fulfillPayment(row.payment_intent_id).catch((error) =>
-      console.error("[booking] reconcile failed", (error as Error).message),
-    );
+    await fulfillPayment(row.payment_intent_id, "status_poll").catch((error) => {
+      console.error("[booking] reconcile failed", (error as Error).message);
+      return captureServerException(error, userId, { step: "status_poll" });
+    });
     row = (await readStatus(checkoutId, userId)) ?? row;
   }
   const state = toState(row);
