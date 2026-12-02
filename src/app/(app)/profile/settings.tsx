@@ -1,7 +1,7 @@
 import { useClerk, useSession, useUser } from "@clerk/expo";
 import type { SessionWithActivitiesResource } from "@clerk/expo/types";
-import { useFocusEffect } from "expo-router";
-import { LogOut, Smartphone, Trash2 } from "lucide-react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { KeyRound, LogOut, Smartphone, Trash2 } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { Alert as NativeAlert, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,9 +16,10 @@ import { deviceLabel, deviceLocation, lastActiveLabel } from "@/lib/profile";
 
 type Devices = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; list: SessionWithActivitiesResource[] };
 
-/** Devices signed in to this account, sign out, and account deletion. */
+/** Devices signed in to this account, password, sign out, and account deletion. */
 export default function Settings() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { user } = useUser();
   const { session } = useSession();
   const { signOut } = useClerk();
@@ -185,6 +186,12 @@ export default function Settings() {
 
         <View className="gap-3">
           <Text variant="section">Account</Text>
+          <Button
+            title={user?.passwordEnabled === false ? "Set a password" : "Change password"}
+            variant="secondary"
+            leading={KeyRound}
+            onPress={() => router.push("/profile/password")}
+          />
           <Button title="Sign out" variant="secondary" leading={LogOut} loading={signingOut} onPress={confirmSignOut} />
           {user?.deleteSelfEnabled ? (
             <Pressable
