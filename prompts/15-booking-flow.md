@@ -104,6 +104,26 @@ Phone test: Pay showed "You're offline" although the server had booked and charg
 - **Own booking:** quote and checkout return `409 already_booked` when the overlap is the guest's own live booking; the app says "You already booked these dates" with a link to Trips.
 - New direct dependency: `expo-server` (already a transitive dependency of expo-router; same single copy).
 
+### 10. Addendum: booking analytics (PostHog)
+The app sends `checkout_started`, `checkout_failed`, and `booking_confirmed` (all arriving in PostHog). Missing: the top of the funnel, the server's real outcomes (a closed app, a lost race, or a failed capture is never recorded), recovery of lost responses, and exceptions. Decisions: server events through `posthog-node` (new dependency, `npx expo install posthog-node`); booking events carry `total_cents` and `currency` (replaces step 8's "no amounts"). Still never card data, tokens, client secrets, or anything the guest types.
+- **Server client** `src/server/analytics.ts`: `captureServer(userId, event, properties)` and `captureServerException(error, userId, properties)`. A client per call (`flushAt: 1`, `flushInterval: 0`), `captureImmediate`, then `shutdown`, bounded to 3 s and never throwing, so analytics can't stall or fail a payment. Reads `POSTHOG_PROJECT_TOKEN`/`POSTHOG_HOST` (already in `.env.local`); if missing it warns outside production and no-ops. `distinctId` is the Clerk user id (the app identifies with the same id), taken from the session or the PaymentIntent's `metadata.userId`; system events with no user are skipped, never sent under a shared id. Every server event carries `source: "server"`.
+- **Server events:**
+  - `checkout_hold_placed` (`/api/checkout`, after the PaymentIntent): `stay_id`, `nights`, `guests`, `total_cents`, `currency`, `payment_status` (`requires_capture` or `requires_action`).
+  - `checkout_declined`: `stay_id`, `decline_code` (Stripe's code).
+  - `checkout_replayed` (same attempt sent again): `outcome` (`returned`, `in_progress`, `declined`, `conflict`).
+  - `booking_completed` (`fulfillPayment`, after capture; the revenue event): `stay_id`, `nights`, `guests`, `total_cents`, `currency`, `fulfilled_by` (`checkout`, `webhook`, `status_poll`).
+  - `booking_conflict` (race lost, hold cancelled): `stay_id`, `nights`, `fulfilled_by`.
+  - `booking_capture_failed`: `stay_id`, `fulfilled_by`.
+  - Exceptions: unexpected errors in checkout, fulfilment, and the webhook go to `captureServerException`.
+- **App events** (`book.tsx`, existing `posthog` client):
+  - `booking_opened` (`stay_id`): once per screen visit, top of the funnel.
+  - `booking_quote_shown` (`stay_id`, `nights`, `guests`, `total_cents`, `currency`): once per distinct quote.
+  - `booking_quote_failed` (`stay_id`, `reason`).
+  - `checkout_recovered` (`stay_id`, `outcome`: `recovered` or `unknown`): a lost Pay response was answered by the retry, or stayed unknown.
+  - `checkout_failed` gains `reason` values `price_changed`, `already_booked`, `unknown`; `booking_confirmed` gains `total_cents`, `currency`.
+  - Unexpected client errors in the flow (sheet init, status checks) go to `posthog.captureException`.
+- Done when tsc, lint, and the bundle pass, a scripted booking produces `checkout_hold_placed` and `booking_completed` for the test user in PostHog (checked with the PostHog MCP), and a phone booking shows the full chain `booking_opened` → `booking_quote_shown` → `checkout_started` → `booking_completed` → `booking_confirmed` for one person.
+
 ## Verification
 - `npx tsc --noEmit`, `npx expo lint`, `npx expo export --platform android`.
 - Happy path on the phone (Expo Go) with `4242 4242 4242 4242`: booking `confirmed` in Neon, PaymentIntent `succeeded` in the Stripe dashboard, amount equal to the server quote, trip in Trips.
@@ -127,3 +147,4 @@ Phone test: Pay showed "You're offline" although the server had booked and charg
 Built as planned plus step 9. Guests pick dates and guests on `stay/[id]/book`, see the server's quote, and pay in PaymentSheet (deferred intent + ConfirmationToken, manual capture). `/api/checkout` holds the nights and confirms the PaymentIntent; `fulfillPayment` writes the booking (exclusion constraint) and captures after the response, with the webhook and the status poll as idempotent backstops. Trips and the profile's Trips stat read `/api/bookings`. Success state animates once (`BookedBadge`, success haptic, reduced-motion safe).
 Verified: tsc, lint, Android bundle, no secrets in the bundle; scripted API runs (rules, price drift, 4242 confirmed and captured for the quoted amount, overlap 409, back-to-back OK, decline 402, bad webhook signature 400, duplicate webhook ignored, attempt replay returns the same checkout, own dates `already_booked`); on-device booking confirmed by the user.
 Notes: dev-only (no deployed server, Stripe test mode). The Expo dev server adds ~1.5 s per API request and recompiles changed routes on first use, so Pay can take 10-40 s in development; the 45 s timeout and attempt recovery cover it. Not done: two-account race and missed-webhook recovery on device; deploying (EAS Hosting, `origin`, live webhook).
+Step 10 (analytics): server events through `posthog-node` in `src/server/analytics.ts` (`checkout_hold_placed`, `checkout_declined`, `checkout_replayed`, `booking_completed`, `booking_conflict`, `booking_capture_failed`, plus exceptions), and app events `booking_opened`, `booking_quote_shown`, `booking_quote_failed`, `checkout_recovered`, with amounts on `booking_confirmed`. Verified in PostHog: a scripted booking produced `checkout_hold_placed`, `checkout_replayed` (`returned`), and `booking_completed` (`fulfilled_by: checkout`, `total_cents` 61364) with `source: server`, on the same person as that user's app events; `posthog-node` is not in the app bundle.

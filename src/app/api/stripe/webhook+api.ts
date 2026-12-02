@@ -4,6 +4,7 @@
 // Dev: `stripe listen --forward-to http://localhost:8081/api/stripe/webhook`.
 
 import { sql } from "@/server/booking/db";
+import { captureServerException } from "@/server/analytics";
 import { fulfillPayment } from "@/server/booking/fulfill";
 import { verifyWebhook } from "@/server/booking/stripe";
 
@@ -34,11 +35,13 @@ export async function POST(request: Request) {
 
   try {
     const paymentIntent = event.data.object as { id: string };
-    await fulfillPayment(paymentIntent.id);
+    await fulfillPayment(paymentIntent.id, "webhook");
   } catch (error) {
     // Forget the event so Stripe's retry runs it again.
     await sql()`delete from stripe_events where id = ${event.id}`.catch(() => undefined);
     console.error("[booking] webhook handling failed", event.type, (error as Error).message);
+    const userId = (event.data.object as { metadata?: { userId?: string } }).metadata?.userId;
+    await captureServerException(error, userId, { step: "webhook", stripe_event: event.type });
     return Response.json({ error: "Handler failed" }, { status: 500 });
   }
   return Response.json({ received: true });
