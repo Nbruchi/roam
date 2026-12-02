@@ -32,7 +32,7 @@ import { SAMPLE_NIGHTS, sampleTotal } from "@/lib/booking/total";
 import { lightImpact } from "@/lib/haptics";
 import { useBookingSettings, useStay } from "@/lib/sanity/hooks";
 import { photoUrl } from "@/lib/sanity/image";
-import { useSearch } from "@/lib/search/search-context";
+import { useSavedStays } from "@/lib/saved/saved-provider";
 
 // Estimated from the design: photo height is about 0.9 of the width (the sheet overlaps its bottom).
 const GALLERY_HEIGHT_RATIO = 0.9;
@@ -45,7 +45,7 @@ export default function StayDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { saved, toggleSaved } = useSearch();
+  const { saved, toggleSaved } = useSavedStays();
   const { data: stay, isPending, error, retry } = useStay(id);
   const { data: settings } = useBookingSettings();
   const [page, setPage] = useState(0);
@@ -124,11 +124,7 @@ export default function StayDetail() {
     );
   };
 
-  const onSave = () => {
-    if (!isSaved) lightImpact();
-    posthog?.capture("saved_stay_updated", { action: isSaved ? "removed" : "saved", stay_id: stay.id });
-    toggleSaved(stay.id);
-  };
+  const onSave = () => toggleSaved(stay.id);
 
   return (
     <View className="flex-1 bg-surface">
