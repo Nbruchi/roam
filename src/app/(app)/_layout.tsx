@@ -24,6 +24,7 @@ export default function AppLayout() {
             <Stack.Screen name="stay/[id]/book" />
             <Stack.Screen name="profile/personal-info" />
             <Stack.Screen name="profile/settings" />
+            <Stack.Screen name="profile/password" />
             <Stack.Screen name="profile/saved" />
           </Stack>
         </SearchProvider>

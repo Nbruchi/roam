@@ -3,13 +3,13 @@ import { useRouter } from "expo-router";
 import { ArrowRight, Lock, Mail } from "lucide-react-native";
 import { useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AuthFooter } from "@/components/auth/auth-footer";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { GoogleButton } from "@/components/auth/google-button";
 import { OrDivider } from "@/components/auth/or-divider";
-import { Alert, Button, Input } from "@/components/ui";
+import { Alert, Button, Input, Text } from "@/components/ui";
 import { posthog } from "@/config/posthog";
 import { authErrorMessage, logAuthIssue } from "@/lib/auth/errors";
 import { afterFinalize, finishAuth } from "@/lib/auth/finish";
@@ -118,6 +118,14 @@ export default function SignIn() {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={8}
+          onPress={() => router.push({ pathname: "/forgot-password", params: { email: values.email.trim() } })}
+          className="self-end active:opacity-60"
+        >
+          <Text variant="link">Forgot password?</Text>
+        </Pressable>
       </View>
       {formError && <Alert variant="error" message={formError} className="mt-6" />}
       <Button title="Sign in" trailingIcon={ArrowRight} loading={submitting} onPress={submit} className="mt-6" />

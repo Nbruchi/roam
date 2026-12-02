@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   client_state_invalid: "This sign-up has expired. Go back and start again.",
   form_password_pwned: "This password has appeared in a data breach. Choose a different one.",
   form_password_length_too_short: "Use at least 8 characters for your password.",
+  form_password_size_in_bytes_exceeded: "That password is too long. Choose a shorter one.",
   form_param_max_length_exceeded: "That's too long. Shorten it and try again.",
   form_param_format_invalid: "That doesn't look right. Check it and try again.",
 };
@@ -54,6 +55,19 @@ export function authErrorMessage(error: unknown, where = "auth error") {
   if (MESSAGES[code]) return MESSAGES[code];
   if (USE_CLERK_MESSAGE.has(code)) return first?.longMessage ?? first?.message ?? FALLBACK;
   return FALLBACK;
+}
+
+/** Codes that mean "wrong current password" when a signed-in guest changes it. */
+const WRONG_CURRENT_PASSWORD = new Set(["form_password_incorrect", "form_password_validation_failed"]);
+
+/** Like `authErrorMessage`, but for the change-password form, where a wrong password is the current one. */
+export function passwordErrorMessage(error: unknown, where: string) {
+  const first = isClerkAPIResponseError(error) ? error.errors[0] : undefined;
+  if (first && WRONG_CURRENT_PASSWORD.has(first.code)) {
+    logAuthIssue(where, error);
+    return "Your current password is incorrect.";
+  }
+  return authErrorMessage(error, where);
 }
 
 /** Shown when Clerk wants sign-up fields the app doesn't collect (an instance setting changed). */

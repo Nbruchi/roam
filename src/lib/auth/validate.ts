@@ -6,6 +6,8 @@ export const validateName = (v: string) => (v.trim() ? undefined : "Enter your f
 export const validateEmail = (v: string) => (EMAIL.test(v.trim()) ? undefined : "Enter a valid email address.");
 export const validateNewPassword = (v: string) =>
   v.length >= 8 ? undefined : "Use at least 8 characters for your password.";
+export const validateConfirmPassword = (password: string, confirm: string) =>
+  confirm === password ? undefined : "Passwords don't match.";
 export const validatePassword = (v: string) => (v ? undefined : "Enter your password.");
 export const validateCode = (v: string) => (/^\d{6}$/.test(v) ? undefined : "Enter the 6-digit code.");
 

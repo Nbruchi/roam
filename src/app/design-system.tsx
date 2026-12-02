@@ -30,6 +30,7 @@ import { useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
 import {
+  Dialog,
   Alert,
   Button,
   Chip,
@@ -91,6 +92,7 @@ export default function DesignSystem() {
   const [saved, setSaved] = useState(false);
   const [name, setName] = useState("Joanna Smith");
   const [alerts, setAlerts] = useState({ ok: true, err: true });
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   const toggleFilter = (f: string) =>
     setFilters((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
@@ -319,6 +321,20 @@ export default function DesignSystem() {
           <Tag variant="danger" title="20% off" />
           <Tag variant="info" title="Superhost" />
         </View>
+      </Section>
+
+      <Section n="16" title="Dialog">
+        <Button title="Open dialog" variant="secondary" onPress={() => setDialogOpen(true)} />
+        <Dialog
+          isPresented={dialogOpen}
+          onDismiss={() => setDialogOpen(false)}
+          icon={Lock}
+          title="Sign out?"
+          message="You'll need to sign in again to use Roam on this device."
+        >
+          <Button title="Sign out" variant="danger" onPress={() => setDialogOpen(false)} />
+          <Button title="Cancel" variant="secondary" onPress={() => setDialogOpen(false)} />
+        </Dialog>
       </Section>
     </ScrollView>
   );

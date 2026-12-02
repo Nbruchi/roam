@@ -1,14 +1,14 @@
 import { useClerk, useSession, useUser } from "@clerk/expo";
 import type { SessionWithActivitiesResource } from "@clerk/expo/types";
-import { useFocusEffect } from "expo-router";
-import { LogOut, Smartphone, Trash2 } from "lucide-react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { KeyRound, LogOut, Smartphone, Trash2 } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import { Alert as NativeAlert, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DeleteAccountSheet } from "@/components/profile/delete-account-sheet";
 import { ScreenHeader } from "@/components/profile/screen-header";
-import { Alert, Button, Icon, Text } from "@/components/ui";
+import { Alert, Button, Dialog, Icon, Text } from "@/components/ui";
 import { posthog } from "@/config/posthog";
 import { authErrorMessage, isReverificationCancelled } from "@/lib/auth/errors";
 import { useSensitiveAction } from "@/lib/auth/reverify";
@@ -16,9 +16,10 @@ import { deviceLabel, deviceLocation, lastActiveLabel } from "@/lib/profile";
 
 type Devices = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; list: SessionWithActivitiesResource[] };
 
-/** Devices signed in to this account, sign out, and account deletion. */
+/** Devices signed in to this account, password, sign out, and account deletion. */
 export default function Settings() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { user } = useUser();
   const { session } = useSession();
   const { signOut } = useClerk();
@@ -26,6 +27,7 @@ export default function Settings() {
   const [busyId, setBusyId] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -70,13 +72,8 @@ export default function Settings() {
     }
   };
 
-  const confirmSignOut = () =>
-    NativeAlert.alert("Sign out?", "You'll need to sign in again to use Roam on this device.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: doSignOut },
-    ]);
-
   const doSignOut = async () => {
+    setSignOutOpen(false);
     setSigningOut(true);
     setNotice(undefined);
     try {
@@ -185,7 +182,13 @@ export default function Settings() {
 
         <View className="gap-3">
           <Text variant="section">Account</Text>
-          <Button title="Sign out" variant="secondary" leading={LogOut} loading={signingOut} onPress={confirmSignOut} />
+          <Button
+            title={user?.passwordEnabled === false ? "Set a password" : "Change password"}
+            variant="secondary"
+            leading={KeyRound}
+            onPress={() => router.push("/profile/password")}
+          />
+          <Button title="Sign out" variant="secondary" leading={LogOut} loading={signingOut} onPress={() => setSignOutOpen(true)} />
           {user?.deleteSelfEnabled ? (
             <Pressable
               accessibilityRole="button"
@@ -206,6 +209,16 @@ export default function Settings() {
         </View>
       </ScrollView>
 
+      <Dialog
+        isPresented={signOutOpen}
+        onDismiss={() => setSignOutOpen(false)}
+        icon={LogOut}
+        title="Sign out?"
+        message="You'll need to sign in again to use Roam on this device."
+      >
+        <Button title="Sign out" variant="danger" onPress={doSignOut} />
+        <Button title="Cancel" variant="secondary" onPress={() => setSignOutOpen(false)} />
+      </Dialog>
       <DeleteAccountSheet
         isPresented={deleteOpen}
         onDismiss={() => setDeleteOpen(false)}

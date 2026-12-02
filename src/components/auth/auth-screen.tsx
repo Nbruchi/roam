@@ -8,17 +8,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Wordmark } from "@/components/onboarding/brand";
 import { IconButton, Text } from "@/components/ui";
 
-/** Shell shared by sign-up, verify and sign-in: header, headline, body, form, footer pinned to the bottom. */
+/**
+ * Shell shared by the auth screens: header, headline, body, form, footer pinned to the bottom.
+ * `onBack` replaces the header's Back (a multi-step screen stepping back within itself).
+ */
 export function AuthScreen({
   title,
   body,
   children,
   footer,
+  onBack,
 }: {
   title: string;
   body: string;
   children: ReactNode;
   footer: ReactNode;
+  onBack?: () => void;
 }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -44,8 +49,8 @@ export function AuthScreen({
       >
         <View>
           <View className="h-12 flex-row items-center justify-between">
-            {canGoBack ? (
-              <IconButton icon={ChevronLeft} label="Back" variant="outline" size="nav" onPress={() => router.back()} />
+            {onBack || canGoBack ? (
+              <IconButton icon={ChevronLeft} label="Back" variant="outline" size="nav" onPress={onBack ?? (() => router.back())} />
             ) : (
               <View />
             )}
