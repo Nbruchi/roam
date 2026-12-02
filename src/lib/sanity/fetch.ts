@@ -22,14 +22,18 @@ export class SanityError extends Error {
 
 export type QueryParams = Record<string, string | number | boolean | string[]>;
 
-/** The full request URL. Also the cache key for this query. */
-export function sanityUrl(query: string, params: QueryParams = {}): string {
+/**
+ * The full request URL. Also the cache key for this query. `cdn: false` reads the live API instead
+ * of the CDN, for values that must be current (the server's booking price).
+ */
+export function sanityUrl(query: string, params: QueryParams = {}, options: { cdn?: boolean } = {}): string {
   if (!projectId) throw new SanityError("EXPO_PUBLIC_SANITY_PROJECT_ID isn't set", 0);
   const parts = [`query=${encodeURIComponent(query)}`, "perspective=published"];
   for (const name of Object.keys(params).sort()) {
     parts.push(`${encodeURIComponent(`$${name}`)}=${encodeURIComponent(JSON.stringify(params[name]))}`);
   }
-  return `https://${projectId}.apicdn.sanity.io/${API_VERSION}/data/query/${dataset}?${parts.join("&")}`;
+  const host = options.cdn === false ? "api.sanity.io" : "apicdn.sanity.io";
+  return `https://${projectId}.${host}/${API_VERSION}/data/query/${dataset}?${parts.join("&")}`;
 }
 
 export async function fetchUrl<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -45,5 +49,5 @@ export async function fetchUrl<T>(url: string, signal?: AbortSignal): Promise<T>
   return body.result;
 }
 
-export const sanityQuery = <T>(query: string, params: QueryParams = {}, signal?: AbortSignal) =>
-  fetchUrl<T>(sanityUrl(query, params), signal);
+export const sanityQuery = <T>(query: string, params: QueryParams = {}, signal?: AbortSignal, options?: { cdn?: boolean }) =>
+  fetchUrl<T>(sanityUrl(query, params, options), signal);

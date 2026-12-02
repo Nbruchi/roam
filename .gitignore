@@ -52,3 +52,4 @@ example
 # local scratch: PostHog wizard files and a duplicate copy of .agents/skills
 .posthog/
 agent/
+test.md

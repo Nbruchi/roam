@@ -1,14 +1,15 @@
 import { useUser } from "@clerk/expo";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Bell, Briefcase, CircleHelp, CreditCard, FileText, MapPin, Settings, Star, UserRound } from "lucide-react-native";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Wordmark } from "@/components/onboarding/brand";
 import { ComingSoonSheet, PolicySheet } from "@/components/profile/info-sheets";
 import { Icon, IconButton, PolicyCard, PressableScale, ProfileGroup, ProfileRow, Text } from "@/components/ui";
+import { useBookings } from "@/lib/booking/hooks";
 import { homeCity } from "@/lib/profile";
 import { useProfileContent } from "@/lib/sanity/hooks";
 import { useSavedStays } from "@/lib/saved/saved-provider";
@@ -21,6 +22,15 @@ export default function Profile() {
   const router = useRouter();
   const { user } = useUser();
   const { ids: savedIds } = useSavedStays();
+  // Same cache entry as the Trips tab, so a new booking shows here as soon as it's confirmed.
+  const bookings = useBookings();
+  const tripCount = bookings.data ? String(bookings.data.bookings.length) : "–";
+  const refreshBookings = bookings.refresh;
+  useFocusEffect(
+    useCallback(() => {
+      void refreshBookings();
+    }, [refreshBookings]),
+  );
   const content = useProfileContent();
   const [comingSoon, setComingSoon] = useState<string>();
   const [policySlug, setPolicySlug] = useState<PolicySlug>();
@@ -79,7 +89,7 @@ export default function Profile() {
         </View>
 
         <View className="flex-row rounded-xl border border-line py-4">
-          <Stat value="0" label="Trips" />
+          <Stat value={tripCount} label="Trips" onPress={() => router.navigate("/trips")} />
           <View className="my-1 w-px bg-line" />
           <Stat value={String(savedIds.length)} label="Saved" onPress={() => router.push("/profile/saved")} />
           <View className="my-1 w-px bg-line" />
