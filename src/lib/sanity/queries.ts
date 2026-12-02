@@ -112,6 +112,9 @@ export const STAY_QUERY = `*[_type == "property" && slug.current == $id && !(_id
   "cancellation": cancellationPolicy->{headline, summary, fullRefundDaysBefore, terms}
 }`;
 
+/** Cards for the guest's saved stays (`$ids`: slugs). Order comes from the saved list, not the query. */
+export const SAVED_STAYS_QUERY = `*[_type == "property" && slug.current in $ids && !(_id in path("drafts.**"))]{${STAY_CARD_FIELDS}}`;
+
 export const BOOKING_SETTINGS_QUERY = `*[_id == "bookingSettings"][0]{serviceFeePercent}`;
 
 export const CITIES_QUERY = `array::unique(*[_type == "property" && !(_id in path("drafts.**"))].location.city)`;

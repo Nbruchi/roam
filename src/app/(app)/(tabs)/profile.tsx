@@ -1,17 +1,18 @@
 import { useUser } from "@clerk/expo";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Bell, Briefcase, CircleHelp, CreditCard, FileText, MapPin, Settings, Star, UserRound } from "lucide-react-native";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Wordmark } from "@/components/onboarding/brand";
 import { ComingSoonSheet, PolicySheet } from "@/components/profile/info-sheets";
-import { Icon, IconButton, PolicyCard, ProfileGroup, ProfileRow, Text } from "@/components/ui";
+import { Icon, IconButton, PolicyCard, PressableScale, ProfileGroup, ProfileRow, Text } from "@/components/ui";
+import { useBookings } from "@/lib/booking/hooks";
 import { homeCity } from "@/lib/profile";
 import { useProfileContent } from "@/lib/sanity/hooks";
-import { useSearch } from "@/lib/search/search-context";
+import { useSavedStays } from "@/lib/saved/saved-provider";
 
 type PolicySlug = "support" | "cancellations";
 
@@ -20,7 +21,16 @@ export default function Profile() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useUser();
-  const { saved } = useSearch();
+  const { ids: savedIds } = useSavedStays();
+  // Same cache entry as the Trips tab, so a new booking shows here as soon as it's confirmed.
+  const bookings = useBookings();
+  const tripCount = bookings.data ? String(bookings.data.bookings.length) : "–";
+  const refreshBookings = bookings.refresh;
+  useFocusEffect(
+    useCallback(() => {
+      void refreshBookings();
+    }, [refreshBookings]),
+  );
   const content = useProfileContent();
   const [comingSoon, setComingSoon] = useState<string>();
   const [policySlug, setPolicySlug] = useState<PolicySlug>();
@@ -79,9 +89,9 @@ export default function Profile() {
         </View>
 
         <View className="flex-row rounded-xl border border-line py-4">
-          <Stat value="0" label="Trips" />
+          <Stat value={tripCount} label="Trips" onPress={() => router.navigate("/trips")} />
           <View className="my-1 w-px bg-line" />
-          <Stat value={String(saved.size)} label="Saved" />
+          <Stat value={String(savedIds.length)} label="Saved" onPress={() => router.push("/profile/saved")} />
           <View className="my-1 w-px bg-line" />
           <Stat value="–" label="Rating" star />
         </View>
@@ -113,14 +123,33 @@ export default function Profile() {
   );
 }
 
-function Stat({ value, label, star }: { value: string; label: string; star?: boolean }) {
-  return (
-    <View className="flex-1 items-center gap-1" accessible accessibilityLabel={`${label}: ${value === "–" ? "none yet" : value}`}>
+function Stat({ value, label, star, onPress }: { value: string; label: string; star?: boolean; onPress?: () => void }) {
+  const a11yLabel = `${label}: ${value === "–" ? "none yet" : value}`;
+  const body = (
+    <>
       <View className="flex-row items-center gap-1.5">
         {star && <Icon icon={Star} size={22} color="primary" fill="primary" />}
         <Text variant="title">{value}</Text>
       </View>
       <Text>{label}</Text>
+    </>
+  );
+  if (onPress) {
+    return (
+      <PressableScale
+        className="flex-1"
+        innerClassName="items-center gap-1"
+        accessibilityLabel={a11yLabel}
+        accessibilityHint={`Opens your ${label.toLowerCase()} stays`}
+        onPress={onPress}
+      >
+        {body}
+      </PressableScale>
+    );
+  }
+  return (
+    <View className="flex-1 items-center gap-1" accessible accessibilityLabel={a11yLabel}>
+      {body}
     </View>
   );
 }

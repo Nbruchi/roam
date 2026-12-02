@@ -25,18 +25,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadError } from "@/components/home/load-states";
 import { CancellationSheet } from "@/components/stay/cancellation-sheet";
 import { HostSheet } from "@/components/stay/host-sheet";
-import { Alert, Button, Icon, IconButton, PolicyCard, PressableScale, Text } from "@/components/ui";
+import { Button, Icon, IconButton, PolicyCard, PressableScale, Text } from "@/components/ui";
 import { amenityTag } from "@/data/amenity-icons";
 import { posthog } from "@/config/posthog";
 import { SAMPLE_NIGHTS, sampleTotal } from "@/lib/booking/total";
 import { lightImpact } from "@/lib/haptics";
 import { useBookingSettings, useStay } from "@/lib/sanity/hooks";
 import { photoUrl } from "@/lib/sanity/image";
-import { useSearch } from "@/lib/search/search-context";
+import { useSavedStays } from "@/lib/saved/saved-provider";
 
 // Estimated from the design: photo height is about 0.9 of the width (the sheet overlaps its bottom).
 const GALLERY_HEIGHT_RATIO = 0.9;
-const COMING_SOON_MS = 3000;
 
 type StaySheet = "cancellation" | "host";
 
@@ -45,11 +44,10 @@ export default function StayDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { saved, toggleSaved } = useSearch();
+  const { saved, toggleSaved } = useSavedStays();
   const { data: stay, isPending, error, retry } = useStay(id);
   const { data: settings } = useBookingSettings();
   const [page, setPage] = useState(0);
-  const [comingSoon, setComingSoon] = useState(false);
   const [sheet, setSheet] = useState<StaySheet | null>(null);
   const tracked = useRef<string>(undefined);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/home"));
@@ -65,12 +63,6 @@ export default function StayDetail() {
     tracked.current = stay.id;
     posthog?.capture("stay_opened", { stay_id: stay.id, source: source ?? "link" });
   }, [stay, source]);
-
-  useEffect(() => {
-    if (!comingSoon) return;
-    const t = setTimeout(() => setComingSoon(false), COMING_SOON_MS);
-    return () => clearTimeout(t);
-  }, [comingSoon]);
 
   if (isPending) {
     return (
@@ -124,11 +116,7 @@ export default function StayDetail() {
     );
   };
 
-  const onSave = () => {
-    if (!isSaved) lightImpact();
-    posthog?.capture("saved_stay_updated", { action: isSaved ? "removed" : "saved", stay_id: stay.id });
-    toggleSaved(stay.id);
-  };
+  const onSave = () => toggleSaved(stay.id);
 
   return (
     <View className="flex-1 bg-surface">
@@ -279,13 +267,6 @@ export default function StayDetail() {
         </View>
       </ScrollView>
 
-      {comingSoon && (
-        // The bar's own height plus a gap, so the message never covers the button.
-        <View className="absolute inset-x-5" style={{ bottom: barHeight + 12 }}>
-          <Alert message="Booking is coming soon." onDismiss={() => setComingSoon(false)} />
-        </View>
-      )}
-
       <View
         className="absolute inset-x-0 bottom-0 flex-row items-center gap-4 rounded-t-sheet border-t border-line bg-surface px-5 pt-5"
         style={{ paddingBottom: insets.bottom + 16 }}
@@ -305,7 +286,7 @@ export default function StayDetail() {
           className="flex-1"
           onPress={() => {
             lightImpact();
-            setComingSoon(true);
+            router.push({ pathname: "/stay/[id]/book", params: { id: stay.id } });
           }}
         />
       </View>

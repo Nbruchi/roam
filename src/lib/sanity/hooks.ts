@@ -2,10 +2,20 @@ import { useAuth } from "@clerk/expo";
 
 import type { PropertyType } from "@/data/stay-types";
 import { emptyFilters, parse, type Filters } from "@/lib/search/parse";
+import { inSavedOrder } from "@/lib/saved/saved-stays";
 import { searchKey, type SearchRequest, type SearchResponse } from "@/lib/search/request";
 
 import { sanityQuery } from "./fetch";
-import { BOOKING_SETTINGS_QUERY, CITIES_QUERY, countQuery, listQuery, PROFILE_CONTENT_QUERY, searchQuery, STAY_QUERY } from "./queries";
+import {
+  BOOKING_SETTINGS_QUERY,
+  CITIES_QUERY,
+  countQuery,
+  listQuery,
+  PROFILE_CONTENT_QUERY,
+  SAVED_STAYS_QUERY,
+  searchQuery,
+  STAY_QUERY,
+} from "./queries";
 import type { BookingSettings, ProfileContent, StayCard, StayDetail } from "./types";
 import { seedQuery, useCachedQuery, useSanityQuery } from "./use-sanity-query";
 
@@ -20,6 +30,18 @@ export function useStays(type?: PropertyType) {
 
 export function useStay(id: string | undefined) {
   return useSanityQuery<StayDetail | null>(STAY_QUERY, { id: id ?? "" }, { enabled: !!id });
+}
+
+/**
+ * Cards for saved stays, in saved order (newest first). Slugs no longer published are skipped.
+ * The query param is sorted so reordering the same set reuses one cached URL.
+ */
+export function useSavedStayCards(ids: string[]) {
+  const result = useSanityQuery<StayCard[]>(SAVED_STAYS_QUERY, { ids: [...ids].sort() }, {
+    enabled: ids.length > 0,
+    keepPrevious: true,
+  });
+  return { ...result, data: result.data ? inSavedOrder(ids, result.data) : undefined };
 }
 
 /** Roam-wide fee percent for the sample total. Null until the singleton exists. */

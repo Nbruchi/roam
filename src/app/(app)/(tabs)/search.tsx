@@ -12,6 +12,7 @@ import { Button, Chip, Icon, IconButton, Input, ListingCard, Text } from "@/comp
 import { posthog } from "@/config/posthog";
 import { amenityTag } from "@/data/amenity-icons";
 import { lightImpact, selectionTick } from "@/lib/haptics";
+import { useSavedStays } from "@/lib/saved/saved-provider";
 import { photoUrl } from "@/lib/sanity/image";
 import { useSearchResults } from "@/lib/sanity/hooks";
 import { filterChips } from "@/lib/search/chips";
@@ -34,8 +35,9 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
-  const { query, searchId, revision, filters, sort, request, saved, submit, setFilters, setSort, adoptReading, toggleSaved } =
+  const { query, searchId, revision, filters, sort, request, submit, setFilters, setSort, adoptReading } =
     useSearch();
+  const { saved, toggleSaved } = useSavedStays();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filtersKey, setFiltersKey] = useState(0);
   const inputRef = useRef<TextInputInstance>(null);
@@ -209,12 +211,7 @@ export default function SearchScreen() {
                 placeholder={stay.photo?.asset.metadata?.lqip}
                 amenities={stay.highlights.slice(0, 2).map(amenityTag)}
                 saved={saved.has(stay.id)}
-                onToggleSaved={() => {
-                  const isSaved = saved.has(stay.id);
-                  if (!isSaved) lightImpact();
-                  posthog?.capture("saved_stay_updated", { action: isSaved ? "removed" : "saved", stay_id: stay.id });
-                  toggleSaved(stay.id);
-                }}
+                onToggleSaved={() => toggleSaved(stay.id)}
                 onPress={() => {
                   router.push({ pathname: "/stay/[id]", params: { id: stay.id, source: "search" } });
                 }}
