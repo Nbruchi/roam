@@ -1,13 +1,8 @@
-const config = require("./app.json");
-
-module.exports = {
+module.exports = ({ config }) => ({
   ...config,
-  expo: {
-    ...config.expo,
-    extra: {
-      ...config.expo.extra,
-      posthogProjectToken: process.env.POSTHOG_PROJECT_TOKEN,
-      posthogHost: process.env.POSTHOG_HOST,
-    },
+  extra: {
+    ...config.extra,
+    posthogProjectToken: process.env.POSTHOG_PROJECT_TOKEN,
+    posthogHost: process.env.POSTHOG_HOST,
   },
-};
+});
